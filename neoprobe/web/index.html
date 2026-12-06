@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NeoProbe · 服务器监控 · GOC 训练 · RX 资源站</title>
 <link rel="icon" type="image/png" href="./favicon.png">
+<link rel="stylesheet" href="./assets/round-info.css">
 <style>
   :root{
     --bg:#f5f7fb;
@@ -956,7 +957,9 @@
     padding:9px 12px;
     background:var(--panel2);
   }
-  .round-box div span{color:var(--ink3);font-size:10.5px;display:block}
+  .round-box div > span{color:var(--ink3);font-size:10.5px;display:block}
+  .round-info{margin-top:8px;overflow-wrap:anywhere}
+  .round-info .round-events{grid-column:1/-1}
   .round-box div b{
     font-family:var(--mono);
     font-size:13px;
@@ -1317,7 +1320,7 @@
               <th data-sort="rounds" class="col-round">回合 / 空位</th>
               <th data-sort="players">人数</th>
               <th data-sort="rtt" class="col-lat" style="text-align:right">延迟</th>
-              <th data-sort="mode" class="col-mode">模式</th>
+              <th data-sort="mode" class="col-mode">游戏 / 回合模式</th>
               <th data-sort="address" class="col-addr">地址</th>
               <th style="text-align:right">操作</th>
             </tr>
@@ -1421,6 +1424,7 @@ window.addEventListener("error", function (ev) {
 });
 </script>
 
+<script src="./assets/round-info.js?v=2"></script>
 <script>
 "use strict";
 
@@ -1692,7 +1696,7 @@ function roundCell(s) {
     const slCell = roundCellSlots(s.slots, s.mapinfo);
     if (slCell) return slCell;
     const why = !r
-      ? "回合接口里没有这台服务器：status.php 目前只收录 202.189.21.228 上的 3 台测试服和兑换服，6 台 mio 正式服都没有上报"
+      ? "该服务器未在本次回合接口响应中上报"
       : "该服未向接口上报回合进度：回合字段恒为 -1（接口本身在正常刷新）";
     return `<td class="col-round" title="${esc(why)}"><div class="round-cell">
       <div><span class="round-time muted">—</span></div>
@@ -1803,7 +1807,8 @@ function rowHtml(s) {
       </div>
     </td>
     <td class="col-lat" style="text-align:right"><span class="lat ${latClass(rtt)}">${rtt != null ? Math.round(rtt) + " ms" : "—"}</span></td>
-    <td class="col-mode"><span class="pill pill-mode" title="${esc(gamemode(s))}">${esc(gamemode(s))}</span></td>
+    <td class="col-mode"><span class="pill pill-mode" title="${esc(gamemode(s))}">${esc(gamemode(s))}</span>
+      <div class="round-meta" title="回合模式">${roundModeHtml(s.rounds)}</div></td>
     <td class="addr col-addr">${esc(s.address)}</td>
     <td class="actions">
       <div class="actions-inner">
@@ -1926,6 +1931,7 @@ function detailHtml(s) {
   if (!d || !d.ok) {
     const msg = d && d.error ? esc(d.error) : "正在读取玩家与规则…";
     return `<tr class="detail"><td colspan="8"><div class="detail-inner">
+      <div class="dsec">${roundDetailsHtml(gamemode(s), s.rounds)}</div>
       <div class="dnote">${msg}</div></div></td></tr>`;
   }
   const i = d.info || {};
@@ -1955,7 +1961,7 @@ function detailHtml(s) {
         d.rules_error ? esc(d.rules_error) : "服务器未返回规则"}</div></div>`;
 
   const kv = [
-    ["地图", i.map], ["模式", gamemode(s)], ["版本", i.version],
+    ["地图", i.map], ["版本", i.version],
     ["AppID", i.app_id], ["游戏目录", i.folder], ["平台", i.environment],
     ["机器人", i.bots], ["可见性", i.visibility === 1 ? "私有" : "公开"],
     ["标签", i.tags],
@@ -2033,7 +2039,7 @@ function detailHtml(s) {
     const meta = state.roundsMeta || {};
     const why = meta.enabled === false ? "回合数据已关闭"
       : (meta.ok === false && meta.error) ? `回合接口错误：${esc(meta.error)}`
-      : "该服务器未在回合接口中上报（status.php 目前只收录 3 台测试服 + 兑换服）";
+      : "该服务器未在本次回合接口响应中上报";
 
     // 接口没数据时，退一步用服务器规则里的"回合参数"给出有用信息
     const RMAP = [
@@ -2096,6 +2102,7 @@ function detailHtml(s) {
       <div class="dsec">
         <h4>对局 <span class="cnt">${r && r.time_left != null ? "live" : "实时"}</span></h4>
         ${roundBlock}
+        ${roundDetailsHtml(gamemode(s), r)}
       </div>
       ${slotsBlock}
       ${mapBlock}
@@ -2184,6 +2191,7 @@ function render(force) {
       x.info && x.info.players, x.info && x.info.map, x.info && x.info.tags,
       x.rounds && x.rounds.phase, x.rounds && x.rounds.rounds_left,
       x.rounds && x.rounds.time_left, x.rounds && x.rounds.timer,
+      x.rounds && [x.rounds.mode_name, x.rounds.current_events, Math.floor(x.rounds.details_expires_at)],
       x.client && [x.client.ts, x.client.key, x.client.phase, x.client.left],
       x.mapinfo && [x.mapinfo.map, x.mapinfo.changes, x.mapinfo.since && Math.round(x.mapinfo.since / 30)],
       x.slots && [x.slots.free_events, x.slots.since_last_free && Math.round(x.slots.since_last_free / 5),
@@ -2217,6 +2225,7 @@ function render(force) {
 /* 本地走秒：不重新请求，只改文本 */
 function tickCountdowns() {
   const now = Date.now() / 1000;
+  tickRoundInfo(now);
   document.querySelectorAll("[data-cd]").forEach((el) => {
     const base = parseFloat(el.dataset.cd);
     const ts = parseFloat(el.dataset.ts);

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NeoProbe · 服务器监控</title>
 <link rel="icon" type="image/png" href="./favicon.png">
+<link rel="stylesheet" href="./assets/round-info.css">
 <style>
   :root{
     --bg:#f7f8fc; --panel:#ffffff; --panel2:#fbfbfe;
@@ -173,7 +174,9 @@
     display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px 16px;
     border:1px solid var(--line);border-radius:8px;padding:11px 13px;background:#fff;
   }
-  .round-box div span{color:var(--ink3);font-size:11px;display:block}
+  .round-box div > span{color:var(--ink3);font-size:11px;display:block}
+  .round-info{margin-top:8px;overflow-wrap:anywhere}
+  .round-info .round-events{grid-column:1/-1}
   .round-box div b{font-family:var(--mono);font-size:14px;font-weight:600}
   .round-box div b.big{font-size:16px;color:var(--accent)}
   .round-box div b.big.muted{color:var(--ink3);font-weight:500}
@@ -398,7 +401,7 @@
             <th class="col-round" data-sort="rounds">回合 / 剩余</th>
             <th data-sort="players">人数</th>
             <th class="col-lat" data-sort="rtt" title="GitHub Actions 采集节点测得的 UDP 延迟，非访客本地延迟">节点延迟</th>
-            <th class="col-mode" data-sort="mode">模式</th>
+            <th class="col-mode" data-sort="mode">游戏 / 回合模式</th>
             <th class="col-addr" data-sort="address">地址</th>
             <th style="text-align:right">操作</th>
           </tr>
@@ -527,6 +530,7 @@
 
 <div id="toast"></div>
 
+<script src="./assets/round-info.js?v=2"></script>
 <script>
 const DEFAULT_ROUNDS_API = "https://neomio.nigigasaki.live/status.php";
 const DEFAULT_BRIDGE_URL = "http://127.0.0.1:8777";
@@ -646,6 +650,7 @@ function parseRoundsPayload(data) {
   if (!Array.isArray(data.servers)) return { ok: false, error: "缺少 servers 字段" };
 
   const serverTime = parseInt(data.server_time || 0, 10) || 0;
+  const ttl = Math.max(0, parseInt(data.server_status_ttl, 10)) || 90;
   const map = new Map();
   for (const item of data.servers) {
     if (!item || typeof item !== "object") continue;
@@ -677,6 +682,7 @@ function parseRoundsPayload(data) {
       updated_at: updatedAt,
       stale: updatedAt > 0 && (now - updatedAt) > 120,
       server_name: String(item.server_name || "").trim(),
+      ...parseRoundInfo(item, serverTime, ttl, now),
       live: true,
     });
   }
@@ -693,7 +699,7 @@ function roundCell(s) {
   const hasData = r && (r.rounds_left != null || r.time_left != null);
   if (!hasData) {
     const why = !r
-      ? "回合接口里没有这台服务器：status.php 目前只收录 202.189.21.228 上的 3 台测试服和兑换服，6 台 mio 正式服都没有上报"
+      ? "该服务器未在本次回合接口响应中上报"
       : "该服未向接口上报回合进度：回合字段恒为 -1";
     return `<td class="col-round" title="${esc(why)}"><div class="round-cell">
       <div><span class="round-time muted">—</span></div>
@@ -780,7 +786,8 @@ function rowHtml(s) {
       </div>
     </td>
     <td class="col-lat" title="采集节点到服务器的延迟"><span class="lat ${latClass(rtt)}">${rtt != null ? Math.round(rtt) + " ms" : "—"}</span></td>
-    <td class="col-mode"><span class="pill pill-mode" title="${esc(gamemode(s))}">${esc(gamemode(s))}</span></td>
+    <td class="col-mode"><span class="pill pill-mode" title="${esc(gamemode(s))}">${esc(gamemode(s))}</span>
+      <div class="round-meta" title="回合模式">${roundModeHtml(roundFor(s))}</div></td>
     <td class="addr col-addr">${esc(s.address)}</td>
     <td class="actions">
       ${joinButton(s, online, players, max)}
@@ -832,7 +839,7 @@ function detailHtml(s) {
         allRuleKeys.length ? "没有匹配的规则" : (s.rules_error ? esc(s.rules_error) : "快照未取到规则")}</div></div>`;
 
   const kv = [
-    ["地图", i.map], ["模式", gamemode(s)], ["版本", i.version],
+    ["地图", i.map], ["版本", i.version],
     ["AppID", i.app_id], ["机器人", i.bots],
     ["可见性", i.visibility === 1 ? "私有" : (i.visibility === 0 ? "公开" : null)],
     ["标签", i.tags],
@@ -889,7 +896,7 @@ function detailHtml(s) {
     }
     const why = r
       ? "该服在接口中回合字段恒为 -1，无法获取当前回合数与倒计时。"
-      : "status.php 目前只收录 202.189.21.228 上的测试服与兑换服，6 台 mio 正式服未上报回合进度。";
+      : "该服务器未在本次回合接口响应中上报。";
     roundBlock = `<div class="round-box">
       ${extra.slice(0, 4).join("") || `<div><span>回合数据</span><b class="muted">未上报</b></div>`}
       <div style="grid-column:1/-1"><span>说明</span>
@@ -903,6 +910,7 @@ function detailHtml(s) {
         <div class="dsec" style="margin-bottom:14px">
           <h4>对局状态</h4>
           ${roundBlock}
+          ${roundDetailsHtml(gamemode(s), r)}
         </div>
         <div class="dsec">
           <h4>玩家列表 <span class="cnt">${players.length}</span></h4>
@@ -1019,6 +1027,7 @@ function renderChips() {
 
 function tickCountdowns() {
   const now = Date.now() / 1000;
+  tickRoundInfo(now);
   document.querySelectorAll("[data-cd]").forEach((el) => {
     const base = parseFloat(el.dataset.cd);
     const ts = parseFloat(el.dataset.ts);

@@ -1,11 +1,12 @@
 """
-回合状态（对局时间 / 剩余局数）。
+回合状态（对局时间 / 剩余局数 / 回合模式 / 战局事件）。
 
 数据来自启动器用的那个 status.php：
     {"server_time": <unix>, "servers": [
         {"server_name": "...", "ip": "...", "port": 27015,
          "rounds_left": 3, "round_time_left": 245,
-         "round_phase": "回合中", "updated_at": <unix>}]}
+         "round_phase": "回合中", "mode_name": "5K",
+         "current_events": ["the_flesh"], "updated_at": <unix>}]}
 
 要点：
   * 服务端有 1 次/秒 限流，命中时返回 {"error": "rate limit exceeded", "retry_after": N}
@@ -58,12 +59,15 @@ class RoundStatus:
     """一台服务器的回合状态（__slots__，见 a2s.ServerAddress 的说明）。"""
 
     __slots__ = ("key", "phase", "rounds_left", "time_left", "synced_at",
-                 "updated_at", "server_name", "server_time")
+                 "updated_at", "server_name", "server_time", "mode_name",
+                 "current_events", "details_expires_at")
 
     def __init__(self, key: str, phase: str = "-", rounds_left: int | None = None,
                  time_left: int | None = None, synced_at: float = 0.0,
                  updated_at: int = 0, server_name: str = "",
-                 server_time: int = 0) -> None:
+                 server_time: int = 0, mode_name: str = "",
+                 current_events: list[str] | None = None,
+                 details_expires_at: float = 0.0) -> None:
         self.key = key
         self.phase = phase
         self.rounds_left = rounds_left
@@ -72,6 +76,9 @@ class RoundStatus:
         self.updated_at = updated_at
         self.server_name = server_name
         self.server_time = server_time
+        self.mode_name = mode_name
+        self.current_events = current_events
+        self.details_expires_at = details_expires_at
 
     def remaining(self, now: float | None = None) -> int | None:
         """按本地时钟插值出"现在"的剩余秒数。"""
@@ -107,6 +114,9 @@ class RoundStatus:
             "updated_at": self.updated_at,
             "stale": self.updated_at > 0 and (time.time() - self.updated_at) > 120,
             "server_name": self.server_name,
+            "mode_name": self.mode_name,
+            "current_events": self.current_events,
+            "details_expires_at": self.details_expires_at,
         }
 
 
@@ -267,6 +277,9 @@ def parse_payload(data, now: float | None = None) -> FetchResult:
     result.server_time = server_time
     if now is None:
         now = time.time()
+    ttl = _as_int(data.get("server_status_ttl"), 90)
+    if ttl <= 0:
+        ttl = 90
 
     for item in servers:
         if not isinstance(item, dict):
@@ -282,6 +295,8 @@ def parse_payload(data, now: float | None = None) -> FetchResult:
         updated_at = _as_int(item.get("updated_at"), 0)
         rounds_left = _as_int(item.get("rounds_left"), -1)
         time_left = _as_int(item.get("round_time_left"), -1)
+        age = max(0, (server_time or now) - updated_at) if updated_at > 0 else ttl
+        mode_name = item.get("mode_name")
 
         # 补偿"数据生成 → 我们收到"之间的时间差（与原启动器一致，上限 300 秒）
         if time_left >= 0 and updated_at > 0 and server_time > 0:
@@ -298,6 +313,9 @@ def parse_payload(data, now: float | None = None) -> FetchResult:
             updated_at=updated_at,
             server_time=server_time,
             server_name=str(item.get("server_name") or "").strip(),
+            mode_name=mode_name.strip() if isinstance(mode_name, str) else "",
+            current_events=_event_ids(item.get("current_events")),
+            details_expires_at=now + max(0, ttl - age),
         )
 
     result.ok = True
@@ -309,6 +327,20 @@ def _as_int(value, default: int) -> int:
         return int(value)
     except (TypeError, ValueError):
         return default
+
+
+def _event_ids(value) -> list[str] | None:
+    if not isinstance(value, list):
+        return None
+    ids: dict[str, None] = {}
+    for event in value:
+        if not isinstance(event, str) or not 1 <= len(event) <= 64:
+            continue
+        if all(c.isalpha() or c.isdecimal() or c in "_-" for c in event):
+            ids[event] = None
+            if len(ids) == 16:
+                break
+    return list(ids)
 
 
 def format_clock(seconds: int | None) -> str:

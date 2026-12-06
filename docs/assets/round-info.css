@@ -1,0 +1,37 @@
+.round-event-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 2px;
+}
+
+.round-event {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font: 500 12px/1.4 system-ui, "Microsoft YaHei UI", sans-serif;
+  overflow-wrap: anywhere;
+}
+
+.round-event-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  flex: 0 0 19px;
+  border: 1px solid currentColor;
+  border-radius: 5px;
+  color: #364c73;
+  background: #edf2fa;
+  font: 600 12px/1 "Segoe UI Symbol", sans-serif;
+}
+
+.round-event-icon::before { content: attr(data-icon); }
+.round-event-icon[data-icon="⚑"] { color: #37458a; background: #eef0ff; }
+.round-event-icon[data-icon="⚠"] { color: #805008; background: #fff3d8; }
+.round-event-icon[data-icon="⚙"] { color: #285d71; background: #e6f4f8; }
+.round-event-icon[data-icon="✚"] { color: #21664f; background: #e8f5ed; }
+.round-event-icon[data-icon="◉"] { color: #693d84; background: #f5ecfa; }
+.round-event-icon[data-icon="✦"] { color: #3255a0; background: #ebf1ff; }
+.round-event-icon[data-icon="−"] { color: #48576a; background: #eef1f4; }

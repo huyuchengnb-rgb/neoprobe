@@ -48,6 +48,25 @@ class TestRoundsParse(unittest.TestCase):
         self.assertEqual(st.remaining(now=self.NOW + 100), 135)
         self.assertEqual(st.remaining(now=self.NOW + 10_000), 0)   # 不会变负
 
+    def test_round_mode_and_events_without_a_countdown(self):
+        events = ["the_flesh", "the_flesh", None, "invalid event", "x" * 65,
+                  *(f"event_{n}" for n in range(20))]
+        payload = self.payload(mode_name=" 5K ", current_events=events, round_time_left=-1)
+        payload["server_status_ttl"] = 40
+        status = rounds.parse_payload(payload, now=self.NOW + 100).statuses["1.2.3.4:27015"].to_dict()
+        self.assertIsNone(status["time_left"])
+        self.assertEqual(status["mode_name"], "5K")
+        self.assertEqual(status["current_events"], ["the_flesh", *(f"event_{n}" for n in range(15))])
+        self.assertEqual(status["details_expires_at"], self.NOW + 135)
+
+    def test_empty_or_unreported_events_and_expired_status(self):
+        for events in (None, []):
+            with self.subTest(events=events):
+                payload = self.payload(current_events=events, updated_at=self.NOW - 90)
+                status = rounds.parse_payload(payload, now=self.NOW).statuses["1.2.3.4:27015"].to_dict()
+                self.assertEqual(status["current_events"], events)
+                self.assertEqual(status["details_expires_at"], self.NOW)
+
     def test_negative_values(self):
         res = rounds.parse_payload(self.payload(rounds_left=-1, round_time_left=-1,
                                                round_phase="空闲"), now=self.NOW)
