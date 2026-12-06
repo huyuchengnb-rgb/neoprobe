@@ -3,58 +3,68 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NeoProbe · 服务器监控</title>
+<title>NeoProbe · 在线服务器监控</title>
 <link rel="icon" type="image/png" href="./favicon.png">
 <link rel="stylesheet" href="./assets/round-info.css">
 <style>
   :root{
-    --bg:#f7f8fc; --panel:#ffffff; --panel2:#fbfbfe;
+    --bg:#f5f7fb; --panel:#ffffff; --panel2:#f8f9fc; --panel3:#f1f3f9;
     --ink:#1d1f2b; --ink2:#4a4e63; --ink3:#7b8199;
     --line:#e6e8f2; --line2:#d8dcec;
     --accent:#5b4bd6; --accent2:#7a68f0; --accentbg:#efedff;
     --ok:#1f7a4d; --okbg:#e8f6ee;
     --warn:#b7791f; --warnbg:#fdf4e3;
     --bad:#c0392b; --badbg:#fdecea;
+    --shadow:0 1px 3px rgba(18,24,44,.05),0 4px 12px rgba(18,24,44,.035);
     --mono:"Cascadia Mono",Consolas,"SF Mono",monospace;
   }
   *{box-sizing:border-box}
+  [hidden]{display:none!important}
   html,body{height:100%}
   body{
     margin:0;background:var(--bg);color:var(--ink);
     font-family:"Segoe UI","Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;
     font-size:14px;line-height:1.6;
   }
-  .app{max-width:1280px;margin:0 auto;padding:22px 24px 60px}
+  .app{max-width:1440px;margin:0 auto;padding:12px 18px 40px}
 
   /* ---------- 顶栏 ---------- */
-  .top{display:flex;align-items:flex-start;gap:18px;flex-wrap:wrap;margin-bottom:20px}
-  .brand{display:flex;align-items:center;gap:11px}
+  .top{
+    position:sticky;top:8px;z-index:30;display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+    margin-bottom:10px;padding:7px 12px;background:rgba(255,255,255,.94);
+    backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:13px;box-shadow:var(--shadow);
+  }
+  .brand{display:flex;align-items:center;gap:10px}
   .logo{
-    width:38px;height:38px;border-radius:10px;flex:none;
+    width:33px;height:33px;border-radius:9px;flex:none;
     background:linear-gradient(140deg,#6756e0,#8d7bf5);
     box-shadow:0 4px 12px rgba(103,86,224,.28);
     display:flex;align-items:center;justify-content:center;
   }
-  .logo svg{width:21px;height:21px}
-  h1{margin:0;font-size:19px;letter-spacing:.3px;display:flex;align-items:center;gap:8px}
+  .logo svg{width:18px;height:18px}
+  h1{margin:0;font-size:16px;line-height:1.2;display:flex;align-items:center;gap:8px}
   .badge-web{
     font-size:11px;font-weight:600;padding:1px 8px;border-radius:12px;
     background:var(--accentbg);color:var(--accent);letter-spacing:.2px;
   }
-  .sub{color:var(--ink3);font-size:12.5px;margin-top:1px}
-  .stats{display:flex;gap:10px;margin-left:auto;flex-wrap:wrap}
+  .top-controls{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap;min-width:0}
+  .stats{display:flex;gap:6px;flex-wrap:wrap}
   .stat{
-    background:var(--panel);border:1px solid var(--line);border-radius:10px;
-    padding:8px 15px;min-width:92px;
+    display:inline-flex;align-items:center;gap:8px;background:var(--panel2);
+    border:1px solid var(--line);border-radius:8px;padding:3px 10px;min-height:31px;
   }
-  .stat b{display:block;font-size:19px;line-height:1.25;font-family:var(--mono)}
-  .stat span{color:var(--ink3);font-size:11.5px}
+  .stat b{font-size:15px;line-height:1;font-family:var(--mono)}
+  .stat span{color:var(--ink2);font-size:11.5px;white-space:nowrap}
+  .stat-online{background:var(--okbg);border-color:#b7e4cb}
+  .stat-online b{color:var(--ok)}
+  .stat-players{background:var(--accentbg);border-color:#cfc8fa}
+  .stat-players b{color:var(--accent)}
 
   /* ---------- 工具条 ---------- */
   .bar{
     background:var(--panel);border:1px solid var(--line);border-radius:12px;
-    padding:12px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;
-    margin-bottom:14px;
+    padding:8px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;
+    margin-bottom:10px;box-shadow:var(--shadow);
   }
   input[type=text],input[type=url],select{
     font-family:inherit;font-size:13.5px;color:var(--ink);
@@ -64,7 +74,8 @@
   input[type=text]:focus,input[type=url]:focus,select:focus{
     border-color:var(--accent2);box-shadow:0 0 0 3px rgba(122,104,240,.14)
   }
-  #filter{flex:1 1 220px;min-width:170px}
+  #filter{flex:1 1 220px;min-width:0}
+  #sort-compact,.compact-label{display:none}
   button,.btn-link{
     font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;
     border-radius:8px;padding:8px 14px;border:1px solid transparent;transition:.15s;
@@ -90,9 +101,18 @@
   .dot.pause{background:#b0b6cc}
 
   /* ---------- 列表 ---------- */
-  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:var(--shadow)}
   .table-wrap{overflow-x:auto}
   table{width:100%;border-collapse:collapse;min-width:560px;table-layout:auto}
+  .server-table{min-width:0;table-layout:fixed}
+  .server-table th,.server-table td{padding:9px 10px}
+  .server-table th{white-space:normal}
+  .server-table .col-name{width:20%}
+  .server-table .col-map{width:12%}
+  .server-table .col-round{width:10%}
+  .server-table .col-players,.server-table .col-lat{width:7%}
+  .server-table .col-mode,.server-table .col-addr{width:10%}
+  .server-table .actions{width:12%}
   thead th{
     text-align:left;font-size:11.5px;font-weight:700;color:var(--ink3);
     letter-spacing:.6px;text-transform:uppercase;
@@ -106,10 +126,10 @@
   tbody tr.row.open{background:var(--accentbg)}
   tbody tr.row.offline{background:#fffdfdfb}
   td{padding:11px 14px;vertical-align:middle}
-  .name{font-weight:600;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .name-addr{display:none;font-family:var(--mono);font-size:11.5px;color:var(--ink3);margin-top:2px}
-  .addr{font-family:var(--mono);font-size:12.5px;color:var(--ink2);white-space:nowrap}
-  .map{font-family:var(--mono);font-size:12.5px;color:var(--ink2);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .name{font-weight:600;overflow-wrap:anywhere}
+  .name-addr{display:none;font-family:var(--mono);font-size:11.5px;color:var(--ink3);margin-top:2px;overflow-wrap:anywhere}
+  .srv-status{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+  .addr,.map{font-family:var(--mono);font-size:12px;color:var(--ink2);overflow-wrap:anywhere}
   .num{font-family:var(--mono);font-size:13px}
   .muted{color:var(--ink3)}
   .pill{
@@ -119,15 +139,16 @@
   .pill-ok{background:var(--okbg);color:var(--ok)}
   .pill-bad{background:var(--badbg);color:var(--bad)}
   .pill-wait{background:var(--warnbg);color:var(--warn)}
-  .pill-mode{background:var(--accentbg);color:var(--accent);font-family:var(--mono);max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:inline-block}
-  .bar-wrap{display:flex;align-items:center;gap:7px}
-  .meter{width:52px;height:5px;border-radius:3px;background:var(--line);overflow:hidden;flex:none}
+  .pill-mode{background:var(--accentbg);color:var(--accent);font-family:var(--mono);overflow-wrap:anywhere}
+  .bar-wrap{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+  .meter{width:40px;max-width:100%;height:5px;border-radius:3px;background:var(--line);overflow:hidden;flex:none}
   .meter i{display:block;height:100%;border-radius:3px;background:var(--accent2)}
-  .lat{font-family:var(--mono);font-size:12.5px;width:54px;text-align:right;display:inline-block}
+  .lat{font-family:var(--mono);font-size:12.5px;display:inline-block}
   .lat.good{color:var(--ok)} .lat.mid{color:var(--warn)} .lat.bad{color:var(--bad)}
-  .actions{white-space:nowrap;text-align:right}
-  .actions a,.actions button{opacity:.75;transition:.15s}
-  tr:hover .actions a,tr:hover .actions button{opacity:1}
+  .actions{text-align:right}
+  .server-actions{display:flex;align-items:center;justify-content:flex-end;gap:4px;flex-wrap:wrap}
+  .server-actions a,.server-actions button{white-space:nowrap}
+  .col-events{font-size:12px;color:var(--ink2);overflow-wrap:anywhere}
 
   /* ---------- 回合列 ---------- */
   .round-cell{display:flex;flex-direction:column;gap:1px;line-height:1.3}
@@ -135,19 +156,19 @@
   .round-time.muted{color:var(--ink3);font-weight:400}
   .round-time.cd-done{color:var(--warn)}
   .round-time.expired{color:var(--warn)}
-  .round-meta{font-size:11px;color:var(--ink3);white-space:nowrap;display:flex;align-items:center;gap:5px}
+  .round-meta{font-size:11px;color:var(--ink3);display:flex;flex-wrap:wrap;align-items:center;gap:5px;overflow-wrap:anywhere}
   .pill-phase{background:#eef0fb;color:#4b5390;font-size:10.5px;padding:1px 6px;border-radius:9px;font-weight:600}
 
   /* ---------- 详情 ---------- */
   tr.detail>td{background:var(--panel2);padding:0;border-bottom:1px solid var(--line)}
-  .detail-inner{padding:16px 18px;display:grid;grid-template-columns:1.15fr 1fr;gap:20px}
-  @media(max-width:900px){.detail-inner{grid-template-columns:1fr}}
+  .detail-inner{padding:16px 18px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px}
+  @media(max-width:900px){.detail-inner{grid-template-columns:minmax(0,1fr)}}
   .dsec h4{
     margin:0 0 9px;font-size:12px;color:var(--ink3);font-weight:700;
-    letter-spacing:.7px;text-transform:uppercase;display:flex;align-items:center;gap:8px;
+    letter-spacing:.7px;text-transform:uppercase;display:flex;align-items:center;flex-wrap:wrap;gap:8px;
   }
   .dsec h4 .cnt{background:var(--accentbg);color:var(--accent);border-radius:10px;padding:0 7px;font-size:11px}
-  .rule-filter{margin-left:auto;padding:3px 8px;font-size:12px;width:150px;font-family:var(--mono)}
+  .rule-filter{margin-left:auto;padding:3px 8px;font-size:12px;width:150px;max-width:100%;font-family:var(--mono)}
   .players{max-height:268px;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;border:1px solid var(--line);border-radius:8px;background:#fff}
   .prow{display:grid;grid-template-columns:26px 1fr 48px 56px;gap:8px;padding:6px 10px;font-size:12.5px;border-bottom:1px solid #f2f3f9}
   .prow:last-child{border-bottom:none}
@@ -160,16 +181,16 @@
     text-transform:uppercase;border-bottom:1px solid var(--line);
   }
   .phead{display:grid;grid-template-columns:26px 1fr 48px 56px;gap:8px;padding:5px 10px}
-  .rhead{display:grid;grid-template-columns:165px 1fr;gap:10px;padding:5px 10px}
+  .rhead{display:grid;grid-template-columns:minmax(0, 2fr) minmax(0, 3fr);gap:10px;padding:5px 10px}
   .phead .r,.rhead .r{text-align:right}
   .rules{max-height:268px;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;border:1px solid var(--line);border-radius:8px;background:#fff}
-  .rrow{display:grid;grid-template-columns:165px 1fr;gap:10px;padding:5px 10px;font-size:12px;border-bottom:1px solid #f2f3f9}
+  .rrow{display:grid;grid-template-columns:minmax(0, 2fr) minmax(0, 3fr);gap:10px;padding:5px 10px;font-size:12px;border-bottom:1px solid #f2f3f9}
   .rrow:last-child{border-bottom:none}
   .rk{font-family:var(--mono);color:var(--ink3);overflow:hidden;text-overflow:ellipsis}
   .rv{font-family:var(--mono);color:var(--ink2);word-break:break-all}
   .kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 18px;margin-top:12px;font-size:12.5px}
   .kv div span{color:var(--ink3);display:block;font-size:11px}
-  .kv div b{font-weight:600;font-family:var(--mono);font-size:12.5px}
+  .kv div b{font-weight:600;font-family:var(--mono);font-size:12.5px;overflow-wrap:anywhere}
   .dsec .round-box{
     display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px 16px;
     border:1px solid var(--line);border-radius:8px;padding:11px 13px;background:#fff;
@@ -223,11 +244,11 @@
 
   /* ---------- 主功能切换 / GOC 奇术终端 ---------- */
   .nav-tabs{
-    display:inline-flex;gap:6px;flex-wrap:wrap;padding:5px;margin-bottom:14px;
-    background:var(--panel);border:1px solid var(--line);border-radius:12px;
+    display:inline-flex;gap:3px;flex-wrap:wrap;padding:3px;
+    background:var(--panel3);border:1px solid var(--line);border-radius:10px;
   }
   .nav-tab{
-    display:inline-flex;align-items:center;gap:7px;padding:7px 15px;border-radius:8px;
+    display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:7px;
     font-size:13px;font-weight:600;color:var(--ink2);background:transparent;border:none;
     cursor:pointer;transition:.15s;
   }
@@ -309,37 +330,41 @@
   #toast.on{opacity:1;transform:translate(-50%,0)}
 
   /* ---------- 响应式 ---------- */
-  @media(max-width:1240px){
+  @media(max-width:1280px){
     .col-addr{display:none}
     .name-addr{display:block}
-    .name{max-width:260px}
   }
-  @media(max-width:1080px){
-    .col-map,.col-copy{display:none}
-  }
-  @media(max-width:920px){
-    .col-mode{display:none}
-    .name{max-width:230px}
-  }
-  @media(max-width:780px){
-    .col-lat{display:none}
+  @media(max-width:960px){
+    .server-table,.server-table tbody{display:block}
+    .server-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+    .server-table tr.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;padding:12px}
+    .server-table tr.row td{width:auto;padding:0;min-width:0}
+    .server-table :is(.col-name,.col-mode,.col-events,.actions){grid-column:1/-1}
+    .server-actions{justify-content:flex-start}
+    .server-table tr.detail,.server-table tr.detail>td{display:block}
+    .server-table tr.detail>td{padding:0}
+    .compact-label{display:block;font-size:11px;color:var(--ink3);margin-bottom:3px}
+    #sort-compact{display:block}
   }
   @media(max-width:660px){
-    .col-round{display:table-cell}
-    .app{padding:16px 12px 50px}
-    .stats{width:100%;margin-left:0}
-    .stat{flex:1;min-width:0}
-    td,thead th{padding:9px 9px}
-    .actions a,.actions button{padding:3px 6px;font-size:11.5px}
-    .name{max-width:185px}
-    .meter{width:34px}
+    .app{padding:10px 10px 36px}
+    .top{position:static;padding:8px 10px}
+    .top-controls{margin-left:0}
+    .chip{white-space:normal;text-align:left}
+    .nav-tabs{width:100%}
+    .nav-tab{flex:1;padding:5px 7px;font-size:12px}
+    .nav-tab .tab-tag{display:none}
+    .stats{width:100%}
+    .stat{flex:1;justify-content:center;padding-inline:5px}
+    #filter{flex-basis:150px}
+    .detail-inner{padding:12px}
   }
 </style>
 </head>
 <body>
 <div class="app">
 
-  <div class="top">
+  <header class="top">
     <div class="brand">
       <div class="logo">
         <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round">
@@ -348,69 +373,76 @@
       </div>
       <div>
         <h1>NeoProbe <span class="badge-web">GitHub Pages</span></h1>
-        <div class="sub">Garry's Mod / Source 服务器状态 · A2S 定时快照 + 回合接口实时直连</div>
       </div>
     </div>
-    <div class="stats">
-      <div class="stat"><b id="s-online">0</b><span>在线</span></div>
-      <div class="stat"><b id="s-total">0</b><span>收录</span></div>
-      <div class="stat"><b id="s-players">0</b><span>总玩家</span></div>
+    <div class="nav-tabs" role="tablist" aria-label="功能模块">
+      <button class="nav-tab active" id="tab-servers" data-view="servers" role="tab" aria-selected="true" type="button">服务器监控</button>
+      <button class="nav-tab" id="tab-goc" data-view="goc" role="tab" aria-selected="false" type="button">GOC 奇术终端 <span class="tab-tag">训练</span></button>
+      <button class="nav-tab" id="tab-rx" data-view="rx" role="tab" aria-selected="false" type="button">RX 美化资源站</button>
     </div>
-  </div>
 
-  <div class="nav-tabs" role="tablist" aria-label="功能模块">
-    <button class="nav-tab active" id="tab-servers" data-view="servers" role="tab" aria-selected="true" type="button">服务器监控</button>
-    <button class="nav-tab" id="tab-goc" data-view="goc" role="tab" aria-selected="false" type="button" title="排队挤服或等局期间随时练习 GOC 奇术解密">
-      ✧ GOC 奇术终端 <span class="tab-tag">训练模式</span>
-    </button>
-    <button class="nav-tab" id="tab-rx" data-view="rx" role="tab" aria-selected="false" type="button" title="浏览与下载 RX 美化包与常用资源（rx.l1ght.xyz）">
-      RX 美化资源站 <span class="tab-tag">网盘</span>
-    </button>
-  </div>
+    <div class="top-controls">
+      <button class="chip" id="bridge-chip" type="button" title="可选连接本机 NeoProbe 开启 3 秒真实 UDP 挤服与本机延迟">
+        <span class="dot pause" id="bridge-dot"></span>
+        <span id="bridge-text">本机桥接: 未连接</span>
+      </button>
+      <button class="chip" id="snap-chip" type="button" title="A2S 快照由 GitHub Actions 定时采集，点击重新加载">
+        <span class="dot pause" id="snap-dot"></span>
+        <span id="snap-text">快照加载中…</span>
+      </button>
+      <button class="chip" id="rounds-chip" type="button" title="点击配置自定义回合接口（status.php / rounds.php）">
+        <span class="dot pause" id="rounds-dot"></span>
+        <span id="rounds-text">回合直连中…</span>
+      </button>
+    </div>
+  </header>
 
   <div class="queue-banner" id="queue-banner" hidden></div>
 
   <section id="view-servers">
-  <div class="bar">
-    <input id="filter" type="text" placeholder="过滤名称 / 地图 / 地址（按 / 聚焦）" autocomplete="off">
-    <div class="grow"></div>
-    <button class="chip" id="bridge-chip" type="button" title="可选连接本机 NeoProbe 开启 3 秒真实 UDP 挤服与本机延迟">
-      <span class="dot pause" id="bridge-dot"></span>
-      <span id="bridge-text">本机桥接: 未连接</span>
-    </button>
-    <button class="chip" id="snap-chip" type="button" title="A2S 快照由 GitHub Actions 定时采集，点击重新加载">
-      <span class="dot pause" id="snap-dot"></span>
-      <span id="snap-text">快照加载中…</span>
-    </button>
-    <button class="chip" id="rounds-chip" type="button" title="点击配置自定义回合接口（status.php / rounds.php）">
-      <span class="dot pause" id="rounds-dot"></span>
-      <span id="rounds-text">回合直连中…</span>
-    </button>
-    <button class="btn-ghost" id="btn-rounds-toggle" title="暂停或恢复回合接口实时轮询">暂停回合</button>
-    <button class="btn-primary" id="btn-refresh" title="同时刷新静态快照和实时回合接口">立即刷新</button>
-    <button class="btn-ghost" id="btn-about" title="了解网页版的数据来源与本地版区别">说明</button>
-  </div>
+    <div class="bar">
+      <div class="stats">
+        <div class="stat stat-online"><span>在线</span><b id="s-online">0</b></div>
+        <div class="stat"><span>收录</span><b id="s-total">0</b></div>
+        <div class="stat stat-players"><span>总玩家</span><b id="s-players">0</b></div>
+      </div>
+      <input id="filter" type="text" placeholder="搜索服务器、地图、模式或地址" aria-label="搜索服务器" autocomplete="off">
+      <button class="btn-ghost btn-sm" id="btn-clear-filter" type="button" hidden>清除筛选</button>
+      <select id="sort-compact" aria-label="服务器排序">
+        <option value="players">按人数</option>
+        <option value="name">按名称</option>
+        <option value="rounds">按剩余局数</option>
+        <option value="map">按地图</option>
+        <option value="rtt">按延迟</option>
+        <option value="mode">按游戏模式</option>
+        <option value="address">按地址</option>
+      </select>
+      <button class="btn-ghost" id="btn-rounds-toggle" title="暂停或恢复回合接口实时轮询">暂停回合</button>
+      <button class="btn-primary" id="btn-refresh" title="同时刷新静态快照和实时回合接口">立即刷新</button>
+      <button class="btn-ghost" id="btn-about" title="了解网页版的数据源">说明</button>
+    </div>
 
   <div class="panel">
     <div class="table-wrap">
-      <table>
+      <table class="server-table">
         <thead>
           <tr>
-            <th data-sort="name">服务器</th>
+            <th class="col-name" data-sort="name">服务器</th>
             <th class="col-map" data-sort="map">地图</th>
             <th class="col-round" data-sort="rounds">回合 / 剩余</th>
-            <th data-sort="players">人数</th>
+            <th class="col-players" data-sort="players">人数</th>
             <th class="col-lat" data-sort="rtt" title="GitHub Actions 采集节点测得的 UDP 延迟，非访客本地延迟">节点延迟</th>
             <th class="col-mode" data-sort="mode">游戏 / 回合模式</th>
+            <th class="col-events">战局事件</th>
             <th class="col-addr" data-sort="address">地址</th>
-            <th style="text-align:right">操作</th>
+            <th class="actions">操作</th>
           </tr>
         </thead>
         <tbody id="tbody"></tbody>
       </table>
       <div class="empty" id="empty" hidden>
-        <b>暂无服务器数据</b>
-        <span>等待 GitHub Actions 生成 <code>data/state.json</code>，或点击右上角“立即刷新”重试。</span>
+        <b id="empty-title">暂无服务器数据</b>
+        <span id="empty-message">可以点“立即刷新”重试。</span>
       </div>
     </div>
   </div>
@@ -627,6 +659,10 @@ function latClass(rtt) {
 
 function gamemode(s) {
   const i = s.info || {};
+  for (const key of ["gmod_gamemode", "gamemode", "gm", "game_mode", "mode"]) {
+    const value = s.rules?.[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
   const tags = (i.tags || "").split(/\s+/);
   for (const t of tags) {
     const m = /^(gm|gamemode):(.+)$/i.exec(t);
@@ -691,19 +727,18 @@ function parseRoundsPayload(data) {
 
 function roundFor(s) {
   const key = String(s.address || "").toLowerCase();
-  return state.liveRounds.get(key) || s.rounds || null;
+  const live = state.liveRounds.get(key);
+  const fallback = s.rounds;
+  if (!live) return fallback || null;
+  return fallback && fallback.updated_at > live.updated_at ? fallback : live;
 }
 
 function roundCell(s) {
   const r = roundFor(s);
-  const hasData = r && (r.rounds_left != null || r.time_left != null);
-  if (!hasData) {
-    const why = !r
-      ? "该服务器未在本次回合接口响应中上报"
-      : "该服未向接口上报回合进度：回合字段恒为 -1";
-    return `<td class="col-round" title="${esc(why)}"><div class="round-cell">
+  if (!r) {
+    return `<td class="col-round"><span class="compact-label">回合 / 剩余</span><div class="round-cell">
       <div><span class="round-time muted">—</span></div>
-      <div class="round-meta"><span class="muted" style="font-size:11px">未上报</span></div>
+      <div class="round-meta">暂无回合数据</div>
     </div></td>`;
   }
 
@@ -712,11 +747,11 @@ function roundCell(s) {
     : r.time_left != null
     ? `<span class="round-time" data-cd="${r.time_left}" data-ts="${r.synced_at}">${fmtSec(r.time_left)}</span>`
     : `<span class="round-time muted">—</span>`;
-  const rounds = r.rounds_left != null ? `剩 ${r.rounds_left} 局` : "局数未知";
+  const rounds = r.rounds_left != null ? `剩 ${r.rounds_left} 局` : "";
   const stale = r.stale ? ` <span class="muted" title="数据超过 2 分钟未更新">·</span>` : "";
-  return `<td class="col-round"><div class="round-cell">
+  return `<td class="col-round"><span class="compact-label">回合 / 剩余</span><div class="round-cell">
     <div>${cd}</div>
-    <div class="round-meta"><span class="pill-phase">${esc(r.phase)}</span>${rounds}${stale}</div>
+    <div class="round-meta">${r.phase && r.phase !== "-" ? `<span class="pill-phase">${esc(r.phase)}</span>` : ""}${rounds}${stale}</div>
   </div></td>`;
 }
 
@@ -741,8 +776,9 @@ function visibleServers() {
   if (f) {
     list = list.filter((s) => {
       const i = s.info || {};
-      return (s.address + " " + (s.label || "") + " " + (i.name || "") + " " + (i.map || "") + " " + gamemode(s))
-        .toLowerCase().includes(f);
+      const round = roundFor(s);
+      const mode = round?.details_expires_at > Date.now() / 1000 ? roundModeText(round) : "";
+      return [s.address, s.label, i.name, i.map, gamemode(s), mode].join(" ").toLowerCase().includes(f);
     });
   }
   const k = state.sortKey, d = state.sortDir;
@@ -764,35 +800,43 @@ function rowHtml(s) {
   const pct = max > 0 ? Math.min(100, Math.round(players / max * 100)) : 0;
   const rtt = s.rtt_ms;
   const title = i.name || s.label || s.address;
+  const mode = gamemode(s);
+  const round = roundFor(s);
+  const expanded = state.openKey === key;
   const statusPill = online
     ? `<span class="pill pill-ok">在线</span>`
-    : `<span class="pill pill-bad" title="${esc(s.error || "")}">离线</span>`;
+    : `<span class="pill pill-bad" title="${esc(s.error || "")}">探测未响应</span>`;
   const fullHint = online && max > 0 && players >= max
     ? ` <span class="pill pill-wait">满员</span>`
     : "";
 
-  return `<tr class="row ${online ? "" : "offline"} ${state.openKey === key ? "open" : ""}" data-key="${esc(key)}">
-    <td>
+  return `<tr class="row ${online ? "" : "offline"} ${expanded ? "open" : ""}" data-key="${esc(key)}">
+    <td class="col-name">
       <div class="name" title="${esc(title)}">${esc(title)}</div>
       <div class="name-addr">${esc(s.address)}</div>
-      <div style="margin-top:3px">${statusPill}${fullHint}${online && i.vac === 1 ? ' <span class="pill pill-ok" style="background:#eef2ff;color:#4457c8">VAC</span>' : ""}</div>
+      <div class="srv-status">${statusPill}${fullHint}${online && i.vac === 1 ? ' <span class="pill pill-mode">VAC</span>' : ""}</div>
     </td>
-    <td class="map col-map" title="${esc(i.map || "")}">${esc(i.map || "—")}</td>
+    <td class="col-map"><span class="compact-label">地图</span><span class="map">${esc(i.map || "—")}</span></td>
     ${roundCell(s)}
-    <td>
+    <td class="col-players">
+      <span class="compact-label">人数</span>
       <div class="bar-wrap">
         <span class="num">${online ? `${players}<span class="muted">/${max}</span>` : "—"}</span>
         <span class="meter"><i style="width:${pct}%"></i></span>
       </div>
     </td>
-    <td class="col-lat" title="采集节点到服务器的延迟"><span class="lat ${latClass(rtt)}">${rtt != null ? Math.round(rtt) + " ms" : "—"}</span></td>
-    <td class="col-mode"><span class="pill pill-mode" title="${esc(gamemode(s))}">${esc(gamemode(s))}</span>
-      <div class="round-meta" title="回合模式">${roundModeHtml(roundFor(s))}</div></td>
+    <td class="col-lat"><span class="compact-label">${state.bridgeOk ? "本机延迟" : "节点延迟"}</span>
+      <span class="lat ${latClass(rtt)}">${rtt != null ? Math.round(rtt) + " ms" : "—"}</span></td>
+    <td class="col-mode"><span class="compact-label">游戏 / 回合模式</span>
+      <span class="pill pill-mode">${esc(mode)}</span>
+      <div class="round-meta" title="回合模式">${roundModeHtml(round)}</div></td>
+    <td class="col-events"><span class="compact-label">战局事件</span>${roundEventsHtml(round)}</td>
     <td class="addr col-addr">${esc(s.address)}</td>
-    <td class="actions">
+    <td class="actions"><div class="server-actions">
       ${joinButton(s, online, players, max)}
-      <button class="btn-ghost btn-sm col-copy" type="button" data-act="copy" data-key="${esc(key)}" title="复制服务器地址">复制</button>
-    </td>
+      <button class="btn-ghost btn-sm" type="button" data-act="details" data-key="${esc(key)}" aria-expanded="${expanded}">${expanded ? "收起" : "详情"}</button>
+      <button class="btn-ghost btn-sm" type="button" data-act="copy" data-key="${esc(key)}" title="复制服务器地址">复制</button>
+    </div></td>
   </tr>`;
 }
 
@@ -848,7 +892,7 @@ function detailHtml(s) {
   ].filter(([, v]) => v !== undefined && v !== null && v !== "");
 
   const r = roundFor(s);
-  const hasRound = r && (r.rounds_left != null || r.time_left != null);
+  const hasRound = r && (r.rounds_left != null || r.time_left != null || (r.phase && r.phase !== "-"));
   let roundBlock;
   if (hasRound) {
     const upd = r.updated_at ? new Date(r.updated_at * 1000).toLocaleTimeString("zh-CN", { hour12: false }) : "—";
@@ -865,7 +909,7 @@ function detailHtml(s) {
       "准备阶段": "下一局即将开始；剩余局数在这个阶段减 1。",
     };
     const note = PHASE_NOTE[r.phase];
-    const srcText = r.live ? "浏览器直连 status.php（实时）" : "随快照附带的 status.php（兜底）";
+    const srcText = r.live ? "浏览器直连 status.php" : state.bridgeOk ? "本机桥接" : "站点快照";
     roundBlock = `<div class="round-box">
       <div><span>回合阶段</span><b>${esc(r.phase || "—")}</b></div>
       <div><span>剩余时间</span>${cdHtml}</div>
@@ -894,17 +938,14 @@ function detailHtml(s) {
       else if (unit === "m" && isFinite(num)) text = num + " 分钟";
       extra.push(`<div><span>${label}</span><b>${esc(text)}</b></div>`);
     }
-    const why = r
-      ? "该服在接口中回合字段恒为 -1，无法获取当前回合数与倒计时。"
-      : "该服务器未在本次回合接口响应中上报。";
     roundBlock = `<div class="round-box">
       ${extra.slice(0, 4).join("") || `<div><span>回合数据</span><b class="muted">未上报</b></div>`}
       <div style="grid-column:1/-1"><span>说明</span>
-        <b class="muted" style="font-family:inherit;font-size:12px;font-weight:400">${why}${extra.length ? " 以上为服务器 A2S_RULES 中的静态回合配置。" : ""}</b></div>
+        <b class="muted" style="font-family:inherit;font-size:12px;font-weight:400">当前接口未提供回合进度。${extra.length ? "上方为服务器 A2S_RULES 的回合配置。" : ""}</b></div>
     </div>`;
   }
 
-  return `<tr class="detail"><td colspan="8">
+  return `<tr class="detail"><td colspan="9">
     <div class="detail-inner">
       <div>
         <div class="dsec" style="margin-bottom:14px">
@@ -936,6 +977,8 @@ function detailHtml(s) {
 
 function saveScrolls() {
   const res = {};
+  const active = document.activeElement;
+  if (active?.dataset.act === "details") res.detailKey = active.dataset.key;
   const p = document.querySelector(".players");
   const r = document.querySelector(".rules");
   if (p) res.p = p.scrollTop;
@@ -946,6 +989,9 @@ function saveScrolls() {
 }
 
 function restoreScrolls(s) {
+  if (s.detailKey) {
+    $("tbody").querySelector(`[data-act="details"][data-key="${CSS.escape(s.detailKey)}"]`)?.focus({ preventScroll: true });
+  }
   const p = document.querySelector(".players");
   const r = document.querySelector(".rules");
   if (p && s.p != null) p.scrollTop = s.p;
@@ -960,8 +1006,13 @@ function restoreScrolls(s) {
 function render() {
   const scrolls = saveScrolls();
   const list = visibleServers();
-  $("empty").hidden = state.servers.length > 0;
+  const filtered = $("filter").value.trim() !== "";
+  $("btn-clear-filter").hidden = !filtered;
+  $("empty").hidden = list.length > 0;
+  $("empty-title").textContent = filtered ? "没有匹配的服务器" : "暂无服务器数据";
+  $("empty-message").textContent = filtered ? "清除筛选可查看全部服务器。" : "可以点“立即刷新”重试。";
   $("tbody").innerHTML = list.map((x) => rowHtml(x) + (state.openKey === x.address ? detailHtml(x) : "")).join("");
+  $("sort-compact").value = state.sortKey;
   restoreScrolls(scrolls);
   tickCountdowns();
 
@@ -1357,19 +1408,26 @@ async function ensureBridgeDetail(key) {
   } catch (e) { /* ignore */ }
 }
 
+let pendingRounds = null;
 async function fetchLiveRounds(force) {
   const nowMs = Date.now();
-  if (!force && nowMs < state.nextRoundsAt) return;
-  const sep = state.roundsUrl.includes("?") ? "&" : "?";
-  const url = `${state.roundsUrl}${sep}_=${nowMs}`;
+  const source = state.roundsUrl;
+  if ((!force && nowMs < state.nextRoundsAt) || pendingRounds?.source === source) return;
+  pendingRounds?.controller.abort();
+  const controller = new AbortController();
+  const request = { source, controller };
+  pendingRounds = request;
+  const timer = setTimeout(() => controller.abort(), 8000);
+  const sep = source.includes("?") ? "&" : "?";
   try {
-    const resp = await fetch(url, { cache: "no-store" });
+    const resp = await fetch(`${source}${sep}_=${nowMs}`, { cache: "no-store", signal: controller.signal });
     if (resp.status === 429) {
       let retryAfter = 0;
       try {
         const j = await resp.json();
         retryAfter = Number(j.retry_after || 0) || 0;
       } catch (e) { /* ignore */ }
+      if (pendingRounds !== request) return;
       state.backoffSec = Math.min(60, Math.max(retryAfter, state.backoffSec ? state.backoffSec * 2 : 5));
       state.nextRoundsAt = Date.now() + state.backoffSec * 1000;
       state.liveRoundsMeta = { ok: false, error: "429 限流" };
@@ -1378,6 +1436,7 @@ async function fetchLiveRounds(force) {
     }
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const data = await resp.json();
+    if (pendingRounds !== request) return;
     const parsed = parseRoundsPayload(data);
     if (!parsed.ok) {
       state.backoffSec = Math.min(60, Math.max(parsed.retry_after || 0, state.backoffSec ? state.backoffSec * 2 : 5));
@@ -1393,10 +1452,14 @@ async function fetchLiveRounds(force) {
     renderChips();
     render();
   } catch (err) {
+    if (pendingRounds !== request) return;
     state.backoffSec = Math.min(60, state.backoffSec ? state.backoffSec * 2 : 5);
     state.nextRoundsAt = Date.now() + state.backoffSec * 1000;
-    state.liveRoundsMeta = { ok: false, error: "网络受限，用快照兜底" };
+    state.liveRoundsMeta = { ok: false, error: controller.signal.aborted ? "连接超时" : "连接失败" };
     renderChips();
+  } finally {
+    clearTimeout(timer);
+    if (pendingRounds === request) pendingRounds = null;
   }
 }
 
@@ -1406,6 +1469,17 @@ const savedFilter = localStorage.getItem(FILTER_KEY);
 if (savedFilter) $("filter").value = savedFilter;
 $("filter").oninput = () => {
   localStorage.setItem(FILTER_KEY, $("filter").value);
+  render();
+};
+$("btn-clear-filter").onclick = () => {
+  $("filter").value = "";
+  $("filter").oninput();
+  $("filter").focus();
+};
+
+$("sort-compact").onchange = () => {
+  state.sortKey = $("sort-compact").value;
+  state.sortDir = state.sortKey === "players" ? -1 : 1;
   render();
 };
 
@@ -1431,7 +1505,7 @@ $("tbody").addEventListener("click", async (e) => {
     return;
   }
   const actEl = e.target.closest("[data-act]");
-  if (actEl) {
+  if (actEl && actEl.dataset.act !== "details") {
     e.stopPropagation();
     const act = actEl.dataset.act;
     const key = actEl.dataset.key;

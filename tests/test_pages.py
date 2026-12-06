@@ -34,6 +34,18 @@ class MergeServersTest(unittest.TestCase):
 
 
 class CollectSnapshotTest(unittest.TestCase):
+    def test_uses_public_fallback_when_catalog_is_unavailable(self):
+        snap = build_pages.collect_snapshot(
+            rounds_url="https://example.invalid/status.php",
+            query_fn=lambda _address: {"info": {}},
+            rounds_fn=lambda _url: rounds.FetchResult(error="timeout"),
+            catalog_fn=lambda _url: ([], "timeout"),
+        )
+        addresses = {row["address"] for row in snap["servers"]}
+        self.assertTrue({"202.189.10.95:27045", "202.189.10.95:27265",
+                         "202.189.10.95:27852"} <= addresses)
+        self.assertNotIn("43.249.193.77:31585", addresses)
+
     def test_collects_online_offline_and_rounds(self):
         servers = [
             {"address": "1.1.1.1:27015", "label": "Alpha"},
