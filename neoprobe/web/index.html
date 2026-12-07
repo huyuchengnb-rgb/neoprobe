@@ -1851,7 +1851,7 @@ function renderQueue() {
     el.innerHTML = `
       <span class="spin"></span>
       <span class="qb-main">${q.status === "launching" ? "正在发起连接" : "正在挤服"} ${esc(name)}${esc(q.address)}</span>
-      <span class="qb-meta">当前 ${esc(people)} · 已探测 ${q.attempts} 次 · 已等 <span class="qb-time">${fmtSec(q.elapsed)}</span></span>
+      <span class="qb-meta">当前 ${esc(people)} · 每 ${esc(q.interval)} 秒探测 · 已探测 ${q.attempts} 次 · 已等 <span class="qb-time">${fmtSec(q.elapsed)}</span></span>
       ${q.reserved ? `<span class="qb-hint">该服有预留位，普通玩家可能挤不进</span>` : ""}
       ${q.last_error ? `<span class="qb-hint" title="${esc(q.last_error)}">探测偶尔失败，继续等待</span>` : ""}
       <span class="grow"></span>

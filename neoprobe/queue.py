@@ -12,8 +12,9 @@ from . import a2s, launch
 # 原启动器的预留位提示：70 人上限、人数到 62 时会提醒普通用户可能挤不进去
 RESERVED_MAX = 70
 RESERVED_NEAR = 62
-DEFAULT_INTERVAL = 1.5
-CONFIRM_DELAY = 0.15
+DEFAULT_INTERVAL = 1.0
+CONFIRM_DELAY = 0.1
+MIN_FAST_TIMEOUT = 0.3
 
 
 class QueueWatcher:
@@ -27,10 +28,12 @@ class QueueWatcher:
         self.key = addr.key
         self._addr = addr
         self.label = label or str(addr)
-        self.interval = max(1.0, float(interval))
-        if not math.isfinite(self.interval):
+        interval = float(interval)
+        if not math.isfinite(interval) or interval > threading.TIMEOUT_MAX:
             raise ValueError("挤服探测间隔必须为有限秒数")
+        self.interval = max(1.0, interval)
         self.timeout = max(0.5, float(timeout))
+        self._fast_timeout = self.timeout
         self.retries = max(1, int(retries))
         self.gmod_path = gmod_path
         self.dry_run = dry_run
@@ -121,10 +124,17 @@ class QueueWatcher:
         for attempt in range(self.retries):
             if self._stop.is_set():
                 return None
+            timeout = self._fast_timeout if attempt == 0 and self.retries > 1 else self.timeout
+            started = time.monotonic()
             try:
                 if self._session is None:
-                    self._session = a2s.Session(self._addr, self.timeout, retry_timeouts=False)
-                return a2s.query_info(self._addr, samples=1, session=self._session)
+                    self._session = a2s.Session(self._addr, timeout, retry_timeouts=False)
+                else:
+                    self._session.set_timeout(timeout)
+                info = a2s.query_info(self._addr, samples=1, session=self._session)
+                # 依据上次完整查询（含 challenge）的耗时快速识别丢包，重试仍使用配置的超时。
+                self._fast_timeout = min(self.timeout, max(MIN_FAST_TIMEOUT, 3 * (time.monotonic() - started)))
+                return info
             except (a2s.A2SError, OSError) as exc:
                 last = exc
                 # 超时后的迟到 UDP 响应不能用于下一次空位复核。

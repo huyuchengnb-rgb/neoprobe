@@ -116,6 +116,21 @@ class QueueWatcherTests(unittest.TestCase):
                 w.stop()
                 w._thread.join(1.0)
 
+    def test_fast_timeout_retries_with_full_timeout_on_a_new_socket(self):
+        w = queue.QueueWatcher("127.0.0.1:1", timeout=1.5, retries=2)
+        info = {"players": 32, "max_players": 32}
+        first, retry = mock.Mock(), mock.Mock()
+        with mock.patch.object(a2s, "Session", side_effect=[first, retry]) as sessions, \
+                mock.patch.object(a2s, "query_info", side_effect=[info, a2s.A2STimeout("dropped"), info]):
+            try:
+                self.assertEqual(w._probe(), info)
+                self.assertEqual(w._probe(), info)
+                first.set_timeout.assert_called_once_with(queue.MIN_FAST_TIMEOUT)
+                first.close.assert_called_once()
+                self.assertEqual(sessions.call_args_list, [mock.call(w._addr, 1.5, retry_timeouts=False)] * 2)
+            finally:
+                w._close_session()
+
     def test_cancel_during_confirmation_prevents_handoff(self):
         w = queue.QueueWatcher("127.0.0.1:1")
         with mock.patch.object(queue, "CONFIRM_DELAY", 10.0), \

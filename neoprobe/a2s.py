@@ -224,6 +224,11 @@ class Session:
         except OSError:
             pass
 
+    def set_timeout(self, timeout: float) -> None:
+        if timeout != self.timeout:
+            self.sock.settimeout(timeout)
+            self.timeout = timeout
+
     def __enter__(self) -> "Session":
         return self
 
