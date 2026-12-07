@@ -25,6 +25,14 @@ class QueueWatcherTests(unittest.TestCase):
         srv.start()
         return srv
 
+    def _wait_for(self, predicate, seconds=3.0):
+        deadline = time.monotonic() + seconds
+        while time.monotonic() < deadline:
+            if predicate():
+                return
+            time.sleep(0.01)
+        self.fail("Queue did not reach the expected state")
+
     def test_waits_while_full_then_launches(self):
         srv = self._server(players=32)
         try:
@@ -32,7 +40,7 @@ class QueueWatcherTests(unittest.TestCase):
                 w = queue.QueueWatcher(f"127.0.0.1:{srv.port}", interval=0.4,
                                        timeout=0.6, retries=1)
                 w.start()
-                time.sleep(0.9)
+                self._wait_for(lambda: w.snapshot()["attempts"] >= 1)
                 snap = w.snapshot()
                 self.assertTrue(snap["active"])
                 self.assertFalse(snap["has_slot"])
@@ -40,9 +48,7 @@ class QueueWatcherTests(unittest.TestCase):
                 self.assertGreaterEqual(snap["attempts"], 1)
 
                 srv.players = 31          # 有人掉线
-                deadline = time.time() + 5
-                while time.time() < deadline and w.snapshot()["status"] == "watching":
-                    time.sleep(0.1)
+                self._wait_for(lambda: not w.active)
                 snap = w.snapshot()
 
             self.assertEqual(snap["status"], "launched")
@@ -51,6 +57,7 @@ class QueueWatcherTests(unittest.TestCase):
             self.assertIn("message", snap)
             fake.assert_called_once()
             self.assertEqual(fake.call_args[0][0], f"127.0.0.1:{srv.port}")
+            self.assertEqual(srv.requests, snap["attempts"] + 1)
         finally:
             srv.stop()
 
@@ -94,17 +101,44 @@ class QueueWatcherTests(unittest.TestCase):
         self.assertTrue(snap["last_error"])
         fake.assert_not_called()
 
-    def test_drops_counted(self):
-        srv = self._server(players=30)
-        try:
-            w = queue.QueueWatcher(f"127.0.0.1:{srv.port}", interval=0.35, timeout=0.6)
+    def test_confirmation_requires_a_fresh_response(self):
+        w = queue.QueueWatcher("127.0.0.1:1", retries=1)
+        with mock.patch.object(a2s, "query_info", side_effect=[
+            {"players": 31, "max_players": 32}, a2s.A2STimeout("no confirmation"),
+        ]), mock.patch.object(launch, "launch") as fake:
             w.start()
-            deadline = time.time() + 3
-            while time.time() < deadline and w.snapshot()["attempts"] < 1:
-                time.sleep(0.05)
-            srv.players = 28
-            time.sleep(0.9)
-            self.assertGreaterEqual(w.snapshot()["drops"], 1)
+            try:
+                self._wait_for(lambda: w.snapshot()["last_error"] is not None)
+                self.assertTrue(w.active)
+                self.assertFalse(w.snapshot()["has_slot"])
+                fake.assert_not_called()
+            finally:
+                w.stop()
+                w._thread.join(1.0)
+
+    def test_cancel_during_confirmation_prevents_handoff(self):
+        w = queue.QueueWatcher("127.0.0.1:1")
+        with mock.patch.object(queue, "CONFIRM_DELAY", 10.0), \
+                mock.patch.object(a2s, "query_info", return_value={"players": 31, "max_players": 32}), \
+                mock.patch.object(launch, "launch") as fake:
+            w.start()
+            self._wait_for(lambda: w.snapshot()["has_slot"])
+            self.assertTrue(w.stop())
+            w._thread.join(1.0)
+            self.assertFalse(w._thread.is_alive())
+            self.assertEqual(w.snapshot()["status"], "cancelled")
+            fake.assert_not_called()
+
+    def test_drops_counted(self):
+        srv = self._server(players=32)
+        try:
+            with mock.patch.object(launch, "launch", return_value=dict(FAKE_LAUNCH)):
+                w = queue.QueueWatcher(f"127.0.0.1:{srv.port}", interval=0.35, timeout=0.6)
+                w.start()
+                self._wait_for(lambda: w.snapshot()["attempts"] >= 1)
+                srv.players = 28
+                self._wait_for(lambda: not w.active)
+                self.assertEqual(w.snapshot()["drops"], 1)
         finally:
             w.stop()
             srv.stop()
@@ -134,7 +168,7 @@ class ManagerQueueTests(unittest.TestCase):
         finally:
             srv.stop()
 
-    def test_slot_available_launches_immediately(self):
+    def test_available_slot_is_confirmed_before_handoff(self):
         srv = MockServer(players=3)
         srv.start()
         try:
@@ -142,10 +176,12 @@ class ManagerQueueTests(unittest.TestCase):
             try:
                 with mock.patch.object(launch, "launch", return_value=dict(FAKE_LAUNCH)) as fake:
                     res = mgr.start_queue(f"127.0.0.1:{srv.port}")
-                self.assertTrue(res["ok"])
-                self.assertTrue(res["launched"])
-                fake.assert_called_once()
-                self.assertIsNone(res["queue"])
+                    self.assertTrue(res["ok"])
+                    self.assertFalse(res["launched"])
+                    mgr._queue._thread.join(2.0)
+                    self.assertEqual(mgr.queue_snapshot()["status"], "launched")
+                    self.assertEqual(mgr.queue_snapshot()["attempts"], 2)
+                    fake.assert_called_once()
             finally:
                 mgr.stop()
         finally:
@@ -182,6 +218,56 @@ class ManagerQueueTests(unittest.TestCase):
                 mgr.stop()
         finally:
             srv.stop()
+
+    def test_start_and_cancel_do_not_wait_for_first_probe(self):
+        mgr = QueryManager(self.data_dir)
+        probing = threading.Event()
+        finish = threading.Event()
+
+        def delayed_probe(*_args, **_kwargs):
+            probing.set()
+            finish.wait(2.0)
+            return {"players": 31, "max_players": 32}
+
+        with mock.patch.object(a2s, "query_info", side_effect=delayed_probe), \
+                mock.patch.object(launch, "launch") as fake:
+            try:
+                res = mgr.start_queue("127.0.0.1:1")
+                self.assertTrue(probing.wait(1.0))
+                self.assertEqual(res["queue"]["attempts"], 0)
+                self.assertEqual(mgr.stop_queue()["queue"]["status"], "cancelled")
+                finish.set()
+                mgr._queue._thread.join(1.0)
+                fake.assert_not_called()
+            finally:
+                finish.set()
+                mgr.stop()
+
+    def test_handoff_keeps_queue_exclusive_until_launch_returns(self):
+        mgr = QueryManager(self.data_dir)
+        dispatching = threading.Event()
+        finish = threading.Event()
+
+        def delayed_launch(*_args, **_kwargs):
+            dispatching.set()
+            finish.wait(2.0)
+            return dict(FAKE_LAUNCH)
+
+        with mock.patch.object(a2s, "query_info", return_value={"players": 31, "max_players": 32}), \
+                mock.patch.object(launch, "launch", side_effect=delayed_launch) as fake:
+            try:
+                mgr.start_queue("127.0.0.1:27015")
+                self.assertTrue(dispatching.wait(1.0))
+                self.assertEqual(mgr.queue_snapshot()["status"], "launching")
+                self.assertFalse(mgr.start_queue("127.0.0.1:27016")["ok"])
+                self.assertFalse(mgr.stop_queue()["ok"])
+                finish.set()
+                mgr._queue._thread.join(1.0)
+                self.assertEqual(mgr.queue_snapshot()["status"], "launched")
+                fake.assert_called_once()
+            finally:
+                finish.set()
+                mgr.stop()
 
 
 if __name__ == "__main__":

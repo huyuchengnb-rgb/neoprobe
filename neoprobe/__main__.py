@@ -242,8 +242,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--launch", nargs="?", const="", metavar="ADDR",
                    help="启动游戏；带地址则直接进服（--launch 1.2.3.4:27015）")
     p.add_argument("--queue", metavar="ADDR", help="自动挤服：等这台满员服务器空出位置后自动进服")
-    p.add_argument("--queue-interval", type=float, default=3.0, metavar="SEC",
-                   help="挤服探测间隔秒数（默认 3）")
+    p.add_argument("--queue-interval", type=float, default=queue_mod.DEFAULT_INTERVAL, metavar="SEC",
+                   help=f"挤服探测间隔秒数（默认 {queue_mod.DEFAULT_INTERVAL:g}）")
     p.add_argument("--vip", action="store_true",
                    help="查本机 Steam 账号的身份（是否 VIP、到期天数）")
     p.add_argument("--vip-api", metavar="URL",
@@ -304,7 +304,7 @@ def _run_queue(args) -> int:
     try:
         while True:
             snap = watcher.snapshot()
-            if snap["status"] != "watching":
+            if not snap["active"]:
                 break
             players = snap["players"]
             cap = snap["max_players"]

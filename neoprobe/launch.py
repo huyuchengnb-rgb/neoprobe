@@ -411,12 +411,9 @@ def launch(address: str | None = None, configured_gmod: str = "",
            dry_run: bool = False) -> dict:
     """启动游戏；带 address 时直接进服。返回 {ok, action, message, command, ...}。"""
     names = _process_names()
-    running = is_game_running(names)
-    steam_up = is_steam_running(names)
-    gmod = resolve_gmod(configured_gmod) or find_gmod()
 
     # 1) 游戏已在运行 + 指定了服务器 → 让 Steam 切服（和原版一致）
-    if running and address:
+    if address and is_game_running(names):
         uri = build_steam_rungame_url(address)
         if dry_run:
             return {"ok": True, "action": "rungame-uri", "command": uri,
@@ -427,6 +424,9 @@ def launch(address: str | None = None, configured_gmod: str = "",
                     "message": "检测到游戏已运行，已通过 Steam 请求切换服务器"}
         return {"ok": False, "action": "rungame-uri", "command": uri,
                 "error": "无法调用 Steam 切换服务器，请确认 Steam 已启动"}
+
+    steam_up = is_steam_running(names)
+    gmod = resolve_gmod(configured_gmod) or find_gmod()
 
     # 2) 找不到游戏本体
     if not gmod:

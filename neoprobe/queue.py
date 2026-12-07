@@ -1,16 +1,8 @@
-"""自动挤服：盯住一台满员服务器，一有空位就自动启动游戏并进服。
-
-原启动器的做法是 1 秒定时器 + 每 5 秒查一次（3 秒超时、1 次采样），
-一旦发现人数 < 上限就立刻拉起游戏。这里保留同样的语义，但补了三处：
-
-  * 探测前先复核：连续两次都读到空位才进（原版据一次采样就启动，
-    等游戏起来空位往往已经被别人占了）
-  * 探测走短超时 + 短重试，失败只是本轮跳过，不会把"探测失败"当成"有空位"
-  * 全程记录人数变化，面板上能看到"到底有没有人在掉"
-"""
+"""用单个 UDP 会话等待服务器空位，确认后向 Steam 发出连接请求。"""
 
 from __future__ import annotations
 
+import math
 import threading
 import time
 from typing import Any
@@ -20,12 +12,14 @@ from . import a2s, launch
 # 原启动器的预留位提示：70 人上限、人数到 62 时会提醒普通用户可能挤不进去
 RESERVED_MAX = 70
 RESERVED_NEAR = 62
+DEFAULT_INTERVAL = 1.5
+CONFIRM_DELAY = 0.15
 
 
 class QueueWatcher:
     """一台服务器的排队监视器（线程内循环，一个实例对应一次排队）。"""
 
-    def __init__(self, address: str, label: str = "", interval: float = 3.0,
+    def __init__(self, address: str, label: str = "", interval: float = DEFAULT_INTERVAL,
                  timeout: float = 2.0, retries: int = 2, gmod_path: str = "",
                  dry_run: bool = False) -> None:
         addr = a2s.parse_address(address)          # 非法地址抛 ValueError
@@ -34,6 +28,8 @@ class QueueWatcher:
         self._addr = addr
         self.label = label or str(addr)
         self.interval = max(1.0, float(interval))
+        if not math.isfinite(self.interval):
+            raise ValueError("挤服探测间隔必须为有限秒数")
         self.timeout = max(0.5, float(timeout))
         self.retries = max(1, int(retries))
         self.gmod_path = gmod_path
@@ -42,9 +38,11 @@ class QueueWatcher:
         self._lock = threading.RLock()
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
+        self._session: a2s.Session | None = None
 
-        self._status = "watching"                  # watching|launched|cancelled|failed
+        self._status = "watching"
         self._started_at = time.time()
+        self._finished_at: float | None = None
         self._last_probe_at = 0.0
         self._attempts = 0
         self._players: int | None = None
@@ -59,31 +57,34 @@ class QueueWatcher:
     # ------------------------------------------------------------ 生命周期
 
     def start(self) -> "QueueWatcher":
-        if self._thread and self._thread.is_alive():
-            return self
-        self._thread = threading.Thread(target=self._loop, name=f"queue-{self.key}",
-                                        daemon=True)
-        self._thread.start()
+        with self._lock:
+            if self._thread is None:
+                self._thread = threading.Thread(target=self._loop, name=f"queue-{self.key}",
+                                                daemon=True)
+                self._thread.start()
         return self
 
-    def stop(self, reason: str = "已取消排队") -> None:
-        self._stop.set()
+    def stop(self, reason: str = "已取消排队") -> bool:
         with self._lock:
+            if self._status != "watching":
+                return False
+            self._stop.set()
+            self._status = "cancelled"
+            self._message = reason
+            self._finished_at = time.time()
             self.revision += 1
-            if self._status == "watching":
-                self._status = "cancelled"
-                self._message = reason
+            return True
 
     @property
     def active(self) -> bool:
         with self._lock:
-            return self._status == "watching"
+            return self._status in ("watching", "launching")
 
     def snapshot(self) -> dict[str, Any]:
         with self._lock:
-            now = time.time()
+            now = self._finished_at if self._finished_at is not None else time.time()
             return {
-                "active": self._status == "watching",
+                "active": self.active,
                 "status": self._status,
                 "address": self.address,
                 "label": self.label,
@@ -107,9 +108,9 @@ class QueueWatcher:
     # ------------------------------------------------------------ 内部
 
     def _has_slot(self) -> bool:
-        if self._players is None or not self._max_players:
+        if self._last_error or self._players is None or not self._max_players:
             return False
-        return self._players < self._max_players
+        return 0 <= self._players < self._max_players
 
     def _reserved_hint(self) -> bool:
         return bool(self._max_players and self._max_players >= RESERVED_MAX
@@ -121,19 +122,35 @@ class QueueWatcher:
             if self._stop.is_set():
                 return None
             try:
-                return a2s.query_info(self._addr, self.timeout, 1)
+                if self._session is None:
+                    self._session = a2s.Session(self._addr, self.timeout, retry_timeouts=False)
+                return a2s.query_info(self._addr, samples=1, session=self._session)
             except (a2s.A2SError, OSError) as exc:
                 last = exc
-                if attempt + 1 < self.retries:
-                    time.sleep(0.2)
+                # 超时后的迟到 UDP 响应不能用于下一次空位复核。
+                self._close_session()
+                if attempt + 1 < self.retries and self._stop.wait(0.15):
+                    return None
         with self._lock:
-            self._last_error = str(last) if last else None
+            if not self._stop.is_set():
+                self._last_error = str(last) if last else "无有效响应"
+                self._attempts += 1
+                self._last_probe_at = time.time()
+                self._message = "探测失败，稍后重试"
+                self.revision += 1
         return None
+
+    def _close_session(self) -> None:
+        if self._session is not None:
+            self._session.close()
+            self._session = None
 
     def _record(self, info: dict) -> None:
         players = info.get("players")
         max_players = info.get("max_players")
         with self._lock:
+            if self._stop.is_set():
+                return
             self.revision += 1
             if (self._players is not None and isinstance(players, int)
                     and players < self._players):
@@ -154,44 +171,48 @@ class QueueWatcher:
                     self._message += "（该服有预留位，普通玩家可能挤不进）"
 
     def _loop(self) -> None:
-        # 第一轮立刻探测：用户在"满员"和"有空位"之间点到时，不该白等一个间隔
-        while not self._stop.is_set():
-            info = self._probe()
-            if self._stop.is_set():
-                return
-            if info is None:
-                with self._lock:
-                    self._attempts += 1
-                    self._last_probe_at = time.time()
-                    self._message = "探测失败，稍后重试"
-            else:
-                self._record(info)
-                if self._has_slot() and self._confirm_slot():
-                    self._do_launch()
+        failures = 0
+        try:
+            while not self._stop.is_set():
+                started = time.monotonic()
+                info = self._probe()
+                if self._stop.is_set():
                     return
-            if self._stop.wait(self.interval):
-                return
-
-    def _confirm_slot(self) -> bool:
-        """复核：空位消息可能已经过期，隔 300ms 再读一次。"""
-        time.sleep(0.3)
-        if self._stop.is_set():
-            return False
-        info = self._probe()
-        if not info:
-            return False
-        self._record(info)
-        return self._has_slot()
+                if info is not None:
+                    self._record(info)
+                    if self._has_slot():
+                        if self._stop.wait(CONFIRM_DELAY):
+                            return
+                        info = self._probe()
+                        if info is not None:
+                            self._record(info)
+                            if self._has_slot():
+                                self._do_launch()
+                                return
+                if info is None:
+                    failures = min(failures + 1, 3)
+                    delay = max(self.interval, min(12.0, self.interval * 2 ** failures))
+                else:
+                    failures = 0
+                    delay = max(0.0, self.interval - (time.monotonic() - started))
+                self._stop.wait(delay)
+        finally:
+            self._close_session()
 
     def _do_launch(self) -> None:
         with self._lock:
             if self._status != "watching":
                 return
-            self._status = "launched"
-            self._message = "抢到空位，正在启动游戏"
-        result = launch.launch(self.address, self.gmod_path, dry_run=self.dry_run)
+            self._status = "launching"
+            self._message = "已确认空位，正在发起连接"
+            self.revision += 1
+        try:
+            result = launch.launch(self.address, self.gmod_path, dry_run=self.dry_run)
+        except Exception as exc:
+            result = {"ok": False, "error": f"启动失败：{exc}"}
         with self._lock:
             self.revision += 1
+            self._finished_at = time.time()
             self._result = result
             if result.get("ok"):
                 self._status = "launched"

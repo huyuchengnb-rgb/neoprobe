@@ -382,7 +382,7 @@
     </div>
 
     <div class="top-controls">
-      <button class="chip" id="bridge-chip" type="button" title="可选连接本机 NeoProbe 开启 3 秒真实 UDP 挤服与本机延迟">
+      <button class="chip" id="bridge-chip" type="button" title="可选连接本机 NeoProbe 开启本机 UDP 挤服与本机延迟">
         <span class="dot pause" id="bridge-dot"></span>
         <span id="bridge-text">本机桥接: 未连接</span>
       </button>
@@ -448,7 +448,7 @@
   </div>
 
   <div class="notice">
-    <span>挤服说明：未连接本机桥接时，点击满员服的「挤服」会以<b>网页守候</b>模式轮询（受限于 GitHub Actions 快照频率，约 5 分钟更新一轮），空位出现时自动响铃 + 桌面通知并拉起 <code>steam://connect</code>；若在本机运行带桥接参数的 <code>NeoProbe</code>（点顶栏「本机桥接」查看命令），网页即可直接遥控本机做 <b>3 秒实时 UDP 抢位</b>。</span>
+    <span>挤服说明：未连接本机桥接时，点击满员服的「挤服」会以<b>网页守候</b>模式轮询（受限于 GitHub Actions 快照频率，约 5 分钟更新一轮），空位出现时自动响铃 + 桌面通知并拉起 <code>steam://connect</code>；若在本机运行带桥接参数的 <code>NeoProbe</code>（点顶栏「本机桥接」查看命令），网页即可直接遥控本机做 <b>本机 UDP 挤服</b>。</span>
   </div>
   </section>
 
@@ -516,9 +516,9 @@
 </div>
 
 <dialog id="dlg-bridge">
-  <div class="dlg-h">连接本机 NeoProbe（3 秒实时 UDP 挤服）</div>
+  <div class="dlg-h">连接本机 NeoProbe（本机 UDP 挤服）</div>
   <div class="dlg-b">
-    <p>浏览器本身不能发 UDP 包。在本机启动 NeoProbe 并允许本页域名跨域访问后，此网页即可直接接管本机做 <b>15s 实时 A2S、真实本机延迟、3 秒自动挤服</b>：</p>
+    <p>浏览器本身不能发 UDP 包。在本机启动 NeoProbe 并允许本页域名跨域访问后，此网页即可直接接管本机做 <b>15s 实时 A2S、真实本机延迟、自动挤服</b>：</p>
     <div class="cmd-box">
       <code id="bridge-cmd">NeoProbe.exe --serve --cors-origin https://huyuchengnb-rgb.github.io</code>
       <button class="btn-ghost btn-sm" id="btn-copy-bridge-cmd" type="button">复制</button>
@@ -844,13 +844,14 @@ function joinButton(s, online, players, max) {
   const key = s.address;
   const q = state.queue;
   if (q && q.active && q.address === key) {
+    if (q.status === "launching") return `<button class="btn-ghost btn-sm" disabled>正在连接</button>`;
     const elapsed = q.started_at ? (Date.now() / 1000 - q.started_at) : (q.elapsed || 0);
     return `<button class="btn-ghost btn-sm btn-queued" type="button" data-act="queue-stop" data-key="${esc(key)}"
       title="正在挤服，点击取消">排队 ${fmtSec(elapsed)}</button>`;
   }
   if (online && max > 0 && players >= max) {
     const hint = state.bridgeOk
-      ? "服务器已满：通过本机 NeoProbe 每 3 秒 UDP 抢位"
+      ? "服务器已满：通过本机 NeoProbe 实时 UDP 挤服"
       : "服务器已满：开启挤服监视，出现空位时响铃并拉起 Steam 进服";
     return `<button class="btn-queue btn-sm" type="button" data-act="queue" data-key="${esc(key)}" title="${hint}">挤服</button>`;
   }
@@ -1037,7 +1038,7 @@ function renderChips() {
     bText.textContent = "本机桥接: 未连接";
   } else if (state.bridgeOk) {
     bDot.className = "dot live";
-    bText.textContent = "本机桥接: 已连接 (3s UDP)";
+    bText.textContent = "本机桥接: 已连接";
   } else {
     bDot.className = "dot warn";
     bText.textContent = `本机桥接: ${state.bridgeError || "重连中"}`;
@@ -1153,24 +1154,25 @@ function renderQueue() {
 
   const name = q.label && q.label !== q.address ? `${q.label} · ` : "";
   const people = q.players != null ? `${q.players}/${q.max_players ?? "?"}` : "—";
-  const elapsed = q.started_at ? Math.max(0, Date.now() / 1000 - q.started_at) : (q.elapsed || 0);
-  const modeTag = q.mode === "bridge" ? "本机桥接 · 3s实时UDP" : "网页守候 · 快照轮询";
+  const elapsed = q.active && q.started_at ? Math.max(0, Date.now() / 1000 - q.started_at) : (q.elapsed || 0);
+  const modeTag = q.mode === "bridge"
+    ? (q.interval ? `本机 UDP · 每 ${q.interval} 秒` : "本机 UDP") : "网页守候 · 快照轮询";
 
   if (q.active) {
     el.className = "queue-banner";
     el.hidden = false;
     el.innerHTML = `
       <span class="spin"></span>
-      <span class="qb-main">正在挤服 ${esc(name)}${esc(q.address)}</span>
-      <span class="pill pill-mode">${modeTag}</span>
+      <span class="qb-main">${q.status === "launching" ? "正在发起连接" : "正在挤服"} ${esc(name)}${esc(q.address)}</span>
+      <span class="pill pill-mode">${esc(modeTag)}</span>
       <span class="qb-meta">当前 ${esc(people)} · 已探测 ${q.attempts || 0} 次 · 已等 <span class="qb-time">${fmtSec(elapsed)}</span></span>
       ${q.reserved ? `<span class="qb-hint">该服有预留位，普通玩家可能挤不进</span>` : ""}
-      ${q.mode !== "bridge" ? `<span class="qb-hint">GitHub 快照约 5 分钟一轮，想 3s 抢位可点右侧接本机</span>` : ""}
+      ${q.mode !== "bridge" ? `<span class="qb-hint">GitHub 快照约 5 分钟一轮，连接本机可实时探测</span>` : ""}
       <span class="grow"></span>
-      ${q.mode !== "bridge" ? `<button type="button" data-act="queue-bridge">连接本机 3s 抢位</button>` : ""}
+      ${q.mode !== "bridge" ? `<button type="button" data-act="queue-bridge">连接本机加速</button>` : ""}
       <button type="button" data-act="queue-cli" data-key="${esc(q.address)}">复制 CLI 命令</button>
       <a href="steam://connect/${esc(q.address)}" title="打开 Steam 服务器窗口，勾选“有空位时自动加入”也可由 Steam 原生排队">Steam 原生排队</a>
-      <button type="button" data-act="queue-stop">取消排队</button>`;
+      ${q.status === "watching" ? '<button type="button" data-act="queue-stop">取消排队</button>' : ""}`;
     return;
   }
 
@@ -1178,7 +1180,7 @@ function renderQueue() {
     el.className = "queue-banner ok";
     el.hidden = false;
     el.innerHTML = `
-      <span class="qb-main">✓ ${q.mode === "bridge" ? "抢到空位，已启动进服" : "检测到空位，请确认进服"} ${esc(name)}${esc(q.address)}</span>
+      <span class="qb-main">${q.mode === "bridge" ? "已请求连接" : "检测到空位，请确认进服"} ${esc(name)}${esc(q.address)}</span>
       <span class="qb-meta">当前 ${esc(people)} · 等了 ${fmtSec(elapsed)} · 探测 ${q.attempts || 0} 次</span>
       <span class="grow"></span>
       <a class="qb-go" href="steam://connect/${esc(q.address)}">立即进服</a>
@@ -1225,7 +1227,7 @@ async function startQueue(address) {
       state.queue = { ...(r.queue || {}), mode: "bridge" };
       renderQueue();
       render();
-      toast(r.launched ? (r.message || "已有空位，正在进入") : "已启动本机 3 秒实时挤服");
+      toast(r.launched ? (r.message || "已有空位，正在进入") : "已启动本机实时挤服");
       setTimeout(pollBridge, 350);
       return;
     } catch (err) {
@@ -1250,7 +1252,7 @@ async function startQueue(address) {
   };
   renderQueue();
   render();
-  toast("已开启网页挤服守候（可点顶部连接本机 3s UDP）");
+  toast("已开启网页挤服守候（可点顶部连接本机加速）");
 }
 
 async function stopQueue() {
@@ -1267,7 +1269,7 @@ async function stopQueue() {
       state.queue = r.queue ? { ...r.queue, mode: "bridge" } : null;
       renderQueue();
       render();
-      toast("已取消本机排队");
+      toast(r.ok ? "已取消本机排队" : (r.error || "取消本机排队失败"));
       return;
     } catch (e) { /* fallthrough */ }
   }
@@ -1360,12 +1362,13 @@ async function pollBridge(forceFull) {
     } else if (state.queue && state.queue.mode === "bridge") {
       state.queue = null;
     }
-    if (state.queue && state.queue.status === "launched" && prevStatus === "watching") {
+    const wasQueued = prevStatus === "watching" || prevStatus === "launching";
+    if (state.queue && state.queue.status === "launched" && wasQueued) {
       playSlotChime();
-      notifySlot(`抢到空位！${state.queue.address}`, "本机 NeoProbe 已自动启动进服");
-      toast("抢到空位，正在进入 " + state.queue.address);
+      notifySlot(`检测到空位 · ${state.queue.address}`, "本机 NeoProbe 已发出连接请求");
+      toast("已请求连接 " + state.queue.address);
     }
-    if (state.queue && state.queue.status === "failed" && prevStatus === "watching") {
+    if (state.queue && state.queue.status === "failed" && wasQueued) {
       toast(state.queue.message || "挤服失败");
     }
     updateStats();
@@ -1578,7 +1581,7 @@ $("dlg-bridge-connect").onclick = async () => {
   localStorage.setItem(BRIDGE_URL_KEY, url);
   $("dlg-bridge").close();
   await pollBridge(true);
-  toast(state.bridgeOk ? "已连接本机 NeoProbe，已启用 3 秒实时 UDP" : "连不上本机服务，请确认已加 --cors-origin 启动");
+  toast(state.bridgeOk ? "已连接本机 NeoProbe，可使用实时 UDP 挤服" : "连不上本机服务，请确认已加 --cors-origin 启动");
 };
 $("btn-copy-bridge-cmd").onclick = async () => {
   const cmd = $("bridge-cmd").textContent;

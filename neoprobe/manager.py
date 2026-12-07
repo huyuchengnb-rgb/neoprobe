@@ -125,7 +125,7 @@ class QueryManager:
         self._slots_thread: threading.Thread | None = None
         self._game_cache: tuple[float, dict] | None = None
         self._queue: queue.QueueWatcher | None = None
-        self.queue_interval = 3.0
+        self.queue_interval = queue.DEFAULT_INTERVAL
         self._rev = 0                      # 任何会影响 snapshot 的变化都 +1
         self._vip: dict[str, Any] | None = None
         self._vip_at = 0.0
@@ -688,24 +688,12 @@ class QueryManager:
                 return {"ok": False, "error": "已有排队进行中，先取消再换服",
                         "queue": self._queue.snapshot()}
 
-            # 先看一眼现在到底满没满：有空位就别排队，直接进
-            info = self._probe_now(addr)
-            if info and info.get("max_players") and \
-                    info.get("players", 0) < info["max_players"]:
-                result = launch.launch(str(addr), self.gmod_path, dry_run=dry_run)
-                return {"ok": bool(result.get("ok")), "launched": True,
-                        "message": result.get("message") or result.get("error"),
-                        "error": result.get("error"), "result": result,
-                        "queue": None, "info": info}
-
             watcher = queue.QueueWatcher(
                 str(addr), label=label or self._label_of(addr.key),
-                interval=interval or self.queue_interval,
+                interval=self.queue_interval if interval is None else interval,
                 timeout=self.timeout, retries=self.retries,
                 gmod_path=self.gmod_path, dry_run=dry_run,
             )
-            if info:
-                watcher._record(info)      # 把刚查到的数字直接摆上去，避免空一帧
             self._queue = watcher
             self._rev += 1
             watcher.start()
@@ -719,9 +707,10 @@ class QueryManager:
                 self._queue = None
                 self._rev += 1
                 return {"ok": True, "queue": None}
-        if watcher:
-            watcher.stop(reason)
-            return {"ok": True, "queue": watcher.snapshot()}
+            if watcher:
+                if not watcher.stop(reason):
+                    return {"ok": False, "error": "连接请求已开始发送", "queue": watcher.snapshot()}
+                return {"ok": True, "queue": watcher.snapshot()}
         return {"ok": True, "queue": None}
 
     def queue_snapshot(self) -> dict[str, Any] | None:
@@ -732,12 +721,6 @@ class QueryManager:
         with self._lock:
             entry = self._entries.get(key)
             return entry.label if entry else ""
-
-    def _probe_now(self, addr: a2s.ServerAddress) -> dict | None:
-        try:
-            return a2s.query_info(addr, self.timeout, 1)
-        except (a2s.A2SError, OSError):
-            return None
 
     # ------------------------------------------------------------ 快照
 

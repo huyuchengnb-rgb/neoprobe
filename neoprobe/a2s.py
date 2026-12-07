@@ -197,12 +197,13 @@ class _Reader:
 # ---------------------------------------------------------------- 传输层
 
 
-class _Session:
+class Session:
     """一次查询会话：复用同一个 UDP socket，缓存 challenge。"""
 
-    def __init__(self, addr: ServerAddress, timeout: float) -> None:
+    def __init__(self, addr: ServerAddress, timeout: float, *, retry_timeouts: bool = True) -> None:
         self.addr = addr
         self.timeout = timeout
+        self._retry_timeouts = retry_timeouts
         self._challenge: int | None = None
         self._challenge_at = 0.0
         try:
@@ -223,7 +224,7 @@ class _Session:
         except OSError:
             pass
 
-    def __enter__(self) -> "_Session":
+    def __enter__(self) -> "Session":
         return self
 
     def __exit__(self, *exc: object) -> None:
@@ -330,6 +331,8 @@ class _Session:
             try:
                 data = self._recv_datagram()
             except A2STimeout as exc:
+                if not self._retry_timeouts:
+                    raise
                 last_err = exc
                 challenge = None  # 超时后 challenge 可能已过期
                 continue
@@ -402,10 +405,10 @@ def _inflate_bz2(blob: bytes) -> bytes:
 
 
 def query_info(addr: ServerAddress, timeout: float = 1.5, samples: int = 2,
-               session: _Session | None = None) -> dict:
+               session: Session | None = None) -> dict:
     """查询服务器基础信息。samples>1 时取最快的 RTT（与原启动器一致）。"""
     own = session is None
-    sess = session or _Session(addr, timeout)
+    sess = session or Session(addr, timeout)
     try:
         best: dict | None = None
         best_rtt = float("inf")
@@ -431,9 +434,9 @@ def query_info(addr: ServerAddress, timeout: float = 1.5, samples: int = 2,
 
 
 def query_players(addr: ServerAddress, timeout: float = 2.0,
-                  session: _Session | None = None) -> list[dict]:
+                  session: Session | None = None) -> list[dict]:
     own = session is None
-    sess = session or _Session(addr, timeout)
+    sess = session or Session(addr, timeout)
     try:
         body, _ = sess.request(A2S_PLAYER)
         return _parse_players(body)
@@ -443,9 +446,9 @@ def query_players(addr: ServerAddress, timeout: float = 2.0,
 
 
 def query_rules(addr: ServerAddress, timeout: float = 2.0,
-                session: _Session | None = None) -> dict[str, str]:
+                session: Session | None = None) -> dict[str, str]:
     own = session is None
-    sess = session or _Session(addr, timeout)
+    sess = session or Session(addr, timeout)
     try:
         body, _ = sess.request(A2S_RULES)
         return _parse_rules(body)
@@ -457,7 +460,7 @@ def query_rules(addr: ServerAddress, timeout: float = 2.0,
 def query_all(addr: ServerAddress, timeout: float = 1.5, samples: int = 2,
               with_players: bool = False, with_rules: bool = False) -> dict:
     """一次会话完成 info（+ 可选 players / rules），复用 challenge 与 socket。"""
-    with _Session(addr, timeout) as sess:
+    with Session(addr, timeout) as sess:
         result: dict = {"address": str(addr), "info": query_info(addr, timeout, samples, sess)}
         if with_rules:
             try:
@@ -616,6 +619,6 @@ def format_duration(seconds: float) -> str:
 
 __all__ = [
     "ServerAddress", "parse_address", "A2SError", "A2STimeout", "A2SProtocolError",
-    "query_info", "query_players", "query_rules", "query_all",
+    "Session", "query_info", "query_players", "query_rules", "query_all",
     "gamemode_of", "format_duration",
 ]

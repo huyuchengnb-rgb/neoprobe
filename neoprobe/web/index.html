@@ -1825,6 +1825,7 @@ function joinButton(s, online, players, max) {
   const key = s.address;
   const q = state.queue;
   if (q && q.active && q.address === key) {
+    if (q.status === "launching") return `<button class="btn-ghost btn-sm col-join" disabled>正在连接</button>`;
     return `<button class="btn-ghost btn-sm col-join btn-queued" data-act="queue-stop" data-key="${esc(key)}"
       title="正在自动挤服，点击取消">排队 ${fmtSec(q.elapsed)}</button>`;
   }
@@ -1849,12 +1850,12 @@ function renderQueue() {
     el.hidden = false;
     el.innerHTML = `
       <span class="spin"></span>
-      <span class="qb-main">正在挤服 ${esc(name)}${esc(q.address)}</span>
+      <span class="qb-main">${q.status === "launching" ? "正在发起连接" : "正在挤服"} ${esc(name)}${esc(q.address)}</span>
       <span class="qb-meta">当前 ${esc(people)} · 已探测 ${q.attempts} 次 · 已等 <span class="qb-time">${fmtSec(q.elapsed)}</span></span>
       ${q.reserved ? `<span class="qb-hint">该服有预留位，普通玩家可能挤不进</span>` : ""}
       ${q.last_error ? `<span class="qb-hint" title="${esc(q.last_error)}">探测偶尔失败，继续等待</span>` : ""}
       <span class="grow"></span>
-      <button data-act="queue-stop">取消排队</button>`;
+      ${q.status === "watching" ? '<button data-act="queue-stop">取消排队</button>' : ""}`;
     return;
   }
 
@@ -1862,7 +1863,7 @@ function renderQueue() {
     el.className = "queue-banner ok";
     el.hidden = false;
     el.innerHTML = `
-      <span class="qb-main">✓ 抢到空位，已进入 ${esc(name)}${esc(q.address)}</span>
+      <span class="qb-main">已请求连接 ${esc(name)}${esc(q.address)}</span>
       <span class="qb-meta">等了 ${fmtSec(q.elapsed)} · 探测 ${q.attempts} 次</span>
       <span class="grow"></span>
       <button data-act="queue-dismiss">知道了</button>`;
@@ -1902,7 +1903,7 @@ async function stopQueue() {
   const r = await api("/api/queue/stop", {});
   state.queue = r.queue || null;
   renderQueue();
-  toast("已取消排队");
+  toast(r.ok ? "已取消排队" : (r.error || "取消排队失败"));
   setTimeout(poll, 400);
 }
 
@@ -2198,7 +2199,7 @@ function render(force) {
                   x.slots.avg_gap && Math.round(x.slots.avg_gap), x.slots.eta && Math.round(x.slots.eta / 5)],
     ]),
     detail && detail.ts,
-    state.queue && state.queue.active ? state.queue.address : "",
+    state.queue && state.queue.active ? [state.queue.address, state.queue.status] : null,
   ]);
   if (!force && sig === lastSig) { tickCountdowns(); return; }
   lastSig = sig;
@@ -2305,10 +2306,11 @@ async function poll() {
         if (!r.vip.ok && state.vip && state.vip.ok) { /* 保留旧值 */ }
         else state.vip = r.vip;
       }
-      if (state.queue && state.queue.status === "launched" && prevStatus === "watching") {
-        toast("抢到空位，正在进入 " + state.queue.address);
+      const wasQueued = prevStatus === "watching" || prevStatus === "launching";
+      if (state.queue && state.queue.status === "launched" && wasQueued) {
+        toast("已请求连接 " + state.queue.address);
       }
-      if (state.queue && state.queue.status === "failed" && prevStatus === "watching") {
+      if (state.queue && state.queue.status === "failed" && wasQueued) {
         toast(state.queue.message || "挤服失败");
       }
       renderQueue();
