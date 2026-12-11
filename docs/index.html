@@ -1,2118 +1,3045 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
+<!doctype html>
+<!--
+  NeoProbe 在线网页版（GitHub Pages）
+  变体：自定义监控台（accent: yellow / paper: cool / cut: tight / ground: contours / density: standard / motion: calm）
+  主视觉：服务器集群遥测带（在线/玩家/满员大数字看板 + 全服上座率柱图 + 采集源与本机桥接台账）
+  页面类型：控制台（深色命令栏 + 集群概览 + 实时监控表 / GOC 奇术终端 / RX 美化资源站）
+-->
+<html lang="zh-CN" data-ef-accent="yellow" data-ef-paper="cool" data-ef-cut="tight" data-ef-ground="contours" data-ef-density="standard" data-ef-motion="calm">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NeoProbe · 在线服务器监控</title>
-<link rel="icon" type="image/png" href="./favicon.png">
-<link rel="stylesheet" href="./assets/round-info.css">
-<style>
-  :root{
-    --bg:#f5f7fb; --panel:#ffffff; --panel2:#f8f9fc; --panel3:#f1f3f9;
-    --ink:#1d1f2b; --ink2:#4a4e63; --ink3:#7b8199;
-    --line:#e6e8f2; --line2:#d8dcec;
-    --accent:#5b4bd6; --accent2:#7a68f0; --accentbg:#efedff;
-    --ok:#1f7a4d; --okbg:#e8f6ee;
-    --warn:#b7791f; --warnbg:#fdf4e3;
-    --bad:#c0392b; --badbg:#fdecea;
-    --shadow:0 1px 3px rgba(18,24,44,.05),0 4px 12px rgba(18,24,44,.035);
-    --mono:"Cascadia Mono",Consolas,"SF Mono",monospace;
-  }
-  *{box-sizing:border-box}
-  [hidden]{display:none!important}
-  html,body{height:100%}
-  body{
-    margin:0;background:var(--bg);color:var(--ink);
-    font-family:"Segoe UI","Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;
-    font-size:14px;line-height:1.6;
-  }
-  .app{max-width:1440px;margin:0 auto;padding:12px 18px 40px}
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NeoProbe / 服务器监控 · 回合倒计时 · GOC 训练 · RX 美化资源站</title>
+  <link rel="icon" type="image/png" href="./favicon.png" />
+  <meta name="theme-color" content="#F0F3F5" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#171A1C" media="(prefers-color-scheme: dark)" />
+  <script>
+    try {
+      const t = localStorage.getItem("theme");
+      if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+    } catch {}
+  </script>
+  <link rel="stylesheet" href="./assets/endfield.css" />
+  <style>
+    @font-face {
+      font-family: "Saira";
+      src: url("./assets/fonts/Saira.ttf") format("truetype");
+      font-weight: 100 900;
+      font-stretch: 50% 125%;
+      font-display: swap;
+    }
 
-  /* ---------- 顶栏 ---------- */
-  .top{
-    position:sticky;top:8px;z-index:30;display:flex;align-items:center;gap:12px;flex-wrap:wrap;
-    margin-bottom:10px;padding:7px 12px;background:rgba(255,255,255,.94);
-    backdrop-filter:blur(12px);border:1px solid var(--line);border-radius:13px;box-shadow:var(--shadow);
-  }
-  .brand{display:flex;align-items:center;gap:10px}
-  .logo{
-    width:33px;height:33px;border-radius:9px;flex:none;
-    background:linear-gradient(140deg,#6756e0,#8d7bf5);
-    box-shadow:0 4px 12px rgba(103,86,224,.28);
-    display:flex;align-items:center;justify-content:center;
-  }
-  .logo svg{width:18px;height:18px}
-  h1{margin:0;font-size:16px;line-height:1.2;display:flex;align-items:center;gap:8px}
-  .badge-web{
-    font-size:11px;font-weight:600;padding:1px 8px;border-radius:12px;
-    background:var(--accentbg);color:var(--accent);letter-spacing:.2px;
-  }
-  .top-controls{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap;min-width:0}
-  .stats{display:flex;gap:6px;flex-wrap:wrap}
-  .stat{
-    display:inline-flex;align-items:center;gap:8px;background:var(--panel2);
-    border:1px solid var(--line);border-radius:8px;padding:3px 10px;min-height:31px;
-  }
-  .stat b{font-size:15px;line-height:1;font-family:var(--mono)}
-  .stat span{color:var(--ink2);font-size:11.5px;white-space:nowrap}
-  .stat-online{background:var(--okbg);border-color:#b7e4cb}
-  .stat-online b{color:var(--ok)}
-  .stat-players{background:var(--accentbg);border-color:#cfc8fa}
-  .stat-players b{color:var(--accent)}
+    :root {
+      --ef-font-ui: "Saira", "Noto Sans SC", "Microsoft YaHei UI", "PingFang SC", "Hiragino Sans GB", sans-serif;
+      --ef-font-text: "Noto Sans SC", "Microsoft YaHei UI", "PingFang SC", "Hiragino Sans GB", sans-serif;
+      scrollbar-color: var(--ef-rule) transparent;
+    }
 
-  /* ---------- 工具条 ---------- */
-  .bar{
-    background:var(--panel);border:1px solid var(--line);border-radius:12px;
-    padding:8px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;
-    margin-bottom:10px;box-shadow:var(--shadow);
-  }
-  input[type=text],input[type=url],select{
-    font-family:inherit;font-size:13.5px;color:var(--ink);
-    background:var(--panel2);border:1px solid var(--line2);border-radius:8px;
-    padding:8px 12px;outline:none;transition:.15s;
-  }
-  input[type=text]:focus,input[type=url]:focus,select:focus{
-    border-color:var(--accent2);box-shadow:0 0 0 3px rgba(122,104,240,.14)
-  }
-  #filter{flex:1 1 220px;min-width:0}
-  #sort-compact,.compact-label{display:none}
-  button,.btn-link{
-    font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;
-    border-radius:8px;padding:8px 14px;border:1px solid transparent;transition:.15s;
-    text-decoration:none;display:inline-flex;align-items:center;justify-content:center;
-  }
-  .btn-primary{background:var(--accent);color:#fff}
-  .btn-primary:hover{background:var(--accent2)}
-  .btn-ghost{background:var(--panel2);color:var(--ink2);border-color:var(--line2)}
-  .btn-ghost:hover{background:var(--accentbg);color:var(--accent);border-color:#c9c2f8}
-  .btn-sm{padding:4px 10px;font-size:12px;font-weight:500}
-  .grow{flex:1}
+    [hidden] {
+      display: none !important;
+    }
 
-  .chip{
-    display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ink3);
-    border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--panel2);
-    cursor:pointer;white-space:nowrap;
-  }
-  .chip:hover{border-color:#c9c2f8;color:var(--accent)}
-  .chip b{font-family:var(--mono);font-size:11.5px;color:var(--ink2);font-weight:600}
-  .dot{width:7px;height:7px;border-radius:50%;display:inline-block;flex:none}
-  .dot.live{background:#2ecc71;box-shadow:0 0 0 3px rgba(46,204,113,.18)}
-  .dot.warn{background:#e59e24;box-shadow:0 0 0 3px rgba(229,158,36,.18)}
-  .dot.pause{background:#b0b6cc}
+    /* ---------- 页面容器与顶部命令栏 ---------- */
+    .ef-cmdbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      border-bottom: 1px solid #2b2b2b;
+    }
+    .ef-cmdbar .util a {
+      color: #d6d6d6;
+      padding: 0.25rem 0;
+      border-bottom: 1px solid transparent;
+    }
+    .ef-cmdbar .util a:hover {
+      color: #ffffff;
+      border-bottom-color: var(--ef-signal);
+    }
+    .ef-cmdbar .util .ef-btn {
+      --fill: #2a2a2a;
+      color: #ededed;
+    }
+    .ef-cmdbar .util .ef-btn:is(:hover, :focus-visible) {
+      color: var(--ef-on-signal);
+    }
+    .ef-cmdbar nav a[role="tab"] {
+      user-select: none;
+    }
+    .ef-cmdbar nav a#tab-servers {
+      padding-right: 2.35rem;
+    }
 
-  /* ---------- 列表 ---------- */
-  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:var(--shadow)}
-  .table-wrap{overflow-x:auto}
-  table{width:100%;border-collapse:collapse;min-width:560px;table-layout:auto}
-  .server-table{min-width:0;table-layout:fixed}
-  .server-table th,.server-table td{padding:9px 10px}
-  .server-table th{white-space:normal}
-  .server-table .col-name{width:20%}
-  .server-table .col-map{width:12%}
-  .server-table .col-round{width:10%}
-  .server-table .col-players,.server-table .col-lat{width:7%}
-  .server-table .col-mode,.server-table .col-addr{width:10%}
-  .server-table .actions{width:12%}
-  thead th{
-    text-align:left;font-size:11.5px;font-weight:700;color:var(--ink3);
-    letter-spacing:.6px;text-transform:uppercase;
-    padding:11px 14px;background:var(--panel2);border-bottom:1px solid var(--line);
-    cursor:pointer;user-select:none;white-space:nowrap;
-  }
-  thead th:hover{color:var(--accent)}
-  thead th.sorted{color:var(--accent)}
-  tbody tr.row{border-bottom:1px solid var(--line);cursor:pointer;transition:background .12s}
-  tbody tr.row:hover{background:#faf9ff}
-  tbody tr.row.open{background:var(--accentbg)}
-  tbody tr.row.offline{background:#fffdfdfb}
-  td{padding:11px 14px;vertical-align:middle}
-  .name{font-weight:600;overflow-wrap:anywhere}
-  .name-addr{display:none;font-family:var(--mono);font-size:11.5px;color:var(--ink3);margin-top:2px;overflow-wrap:anywhere}
-  .srv-status{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
-  .addr,.map{font-family:var(--mono);font-size:12px;color:var(--ink2);overflow-wrap:anywhere}
-  .num{font-family:var(--mono);font-size:13px}
-  .muted{color:var(--ink3)}
-  .pill{
-    display:inline-block;padding:1px 8px;border-radius:20px;font-size:11.5px;
-    font-weight:600;letter-spacing:.2px;
-  }
-  .pill-ok{background:var(--okbg);color:var(--ok)}
-  .pill-bad{background:var(--badbg);color:var(--bad)}
-  .pill-wait{background:var(--warnbg);color:var(--warn)}
-  .pill-mode{background:var(--accentbg);color:var(--accent);font-family:var(--mono);overflow-wrap:anywhere}
-  .bar-wrap{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
-  .meter{width:40px;max-width:100%;height:5px;border-radius:3px;background:var(--line);overflow:hidden;flex:none}
-  .meter i{display:block;height:100%;border-radius:3px;background:var(--accent2)}
-  .lat{font-family:var(--mono);font-size:12.5px;display:inline-block}
-  .lat.good{color:var(--ok)} .lat.mid{color:var(--warn)} .lat.bad{color:var(--bad)}
-  .actions{text-align:right}
-  .server-actions{display:flex;align-items:center;justify-content:flex-end;gap:4px;flex-wrap:wrap}
-  .server-actions a,.server-actions button{white-space:nowrap}
-  .col-events{font-size:12px;color:var(--ink2);overflow-wrap:anywhere}
+    main {
+      max-width: 90rem;
+      margin-inline: auto;
+      padding: clamp(1.1rem, 2.5vw, 1.85rem) var(--ef-pad) 4.5rem;
+    }
 
-  /* ---------- 回合列 ---------- */
-  .round-cell{display:flex;flex-direction:column;gap:1px;line-height:1.3}
-  .round-time{font-family:var(--mono);font-size:13.5px;font-weight:600;color:var(--ink);letter-spacing:.3px}
-  .round-time.muted{color:var(--ink3);font-weight:400}
-  .round-time.cd-done{color:var(--warn)}
-  .round-time.expired{color:var(--warn)}
-  .round-meta{font-size:11px;color:var(--ink3);display:flex;flex-wrap:wrap;align-items:center;gap:5px;overflow-wrap:anywhere}
-  .pill-phase{background:#eef0fb;color:#4b5390;font-size:10.5px;padding:1px 6px;border-radius:9px;font-weight:600}
+    /* ---------- 常驻挤服战情条（跨标签保持可见） ---------- */
+    .queue-banner {
+      display: grid;
+      gap: 0.65rem;
+      margin-bottom: 1.25rem;
+      padding: 0.85rem 1rem;
+      border: 1px solid var(--ef-ink);
+      background: var(--ef-panel);
+    }
+    .queue-banner.is-launched {
+      border-left: 5px solid var(--ef-trace);
+    }
+    .queue-banner.is-ended {
+      border-style: dashed;
+    }
+    .qb-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.6rem 1rem;
+    }
+    .qb-flag {
+      display: inline-block;
+      padding: 0.05rem 0.5rem;
+      background: var(--ef-signal);
+      color: var(--ef-on-signal);
+      font-size: 0.75rem;
+      font-weight: 800;
+      font-stretch: var(--ef-wide);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .qb-title {
+      font-weight: 800;
+      font-size: 0.95rem;
+    }
+    .qb-acts {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+      margin-left: auto;
+    }
+    .qb-hints {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem 1rem;
+      font-size: 0.8rem;
+      color: var(--ef-ink-2);
+    }
 
-  /* ---------- 详情 ---------- */
-  tr.detail>td{background:var(--panel2);padding:0;border-bottom:1px solid var(--line)}
-  .detail-inner{padding:16px 18px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px}
-  @media(max-width:900px){.detail-inner{grid-template-columns:minmax(0,1fr)}}
-  .dsec h4{
-    margin:0 0 9px;font-size:12px;color:var(--ink3);font-weight:700;
-    letter-spacing:.7px;text-transform:uppercase;display:flex;align-items:center;flex-wrap:wrap;gap:8px;
-  }
-  .dsec h4 .cnt{background:var(--accentbg);color:var(--accent);border-radius:10px;padding:0 7px;font-size:11px}
-  .rule-filter{margin-left:auto;padding:3px 8px;font-size:12px;width:150px;max-width:100%;font-family:var(--mono)}
-  .players{max-height:268px;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;border:1px solid var(--line);border-radius:8px;background:#fff}
-  .prow{display:grid;grid-template-columns:26px 1fr 48px 56px;gap:8px;padding:6px 10px;font-size:12.5px;border-bottom:1px solid #f2f3f9}
-  .prow:last-child{border-bottom:none}
-  .prow .idx{color:var(--ink3);font-family:var(--mono);text-align:right}
-  .prow .pname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .prow .pscore,.prow .ptime{font-family:var(--mono);text-align:right;color:var(--ink2)}
-  .phead,.rhead{
-    position:sticky;top:0;z-index:1;background:var(--panel2);
-    font-size:10.5px;font-weight:700;letter-spacing:.6px;color:var(--ink3);
-    text-transform:uppercase;border-bottom:1px solid var(--line);
-  }
-  .phead{display:grid;grid-template-columns:26px 1fr 48px 56px;gap:8px;padding:5px 10px}
-  .rhead{display:grid;grid-template-columns:minmax(0, 2fr) minmax(0, 3fr);gap:10px;padding:5px 10px}
-  .phead .r,.rhead .r{text-align:right}
-  .rules{max-height:268px;overflow-y:auto;overflow-x:hidden;scrollbar-gutter:stable;border:1px solid var(--line);border-radius:8px;background:#fff}
-  .rrow{display:grid;grid-template-columns:minmax(0, 2fr) minmax(0, 3fr);gap:10px;padding:5px 10px;font-size:12px;border-bottom:1px solid #f2f3f9}
-  .rrow:last-child{border-bottom:none}
-  .rk{font-family:var(--mono);color:var(--ink3);overflow:hidden;text-overflow:ellipsis}
-  .rv{font-family:var(--mono);color:var(--ink2);word-break:break-all}
-  .kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px 18px;margin-top:12px;font-size:12.5px}
-  .kv div span{color:var(--ink3);display:block;font-size:11px}
-  .kv div b{font-weight:600;font-family:var(--mono);font-size:12.5px;overflow-wrap:anywhere}
-  .dsec .round-box{
-    display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px 16px;
-    border:1px solid var(--line);border-radius:8px;padding:11px 13px;background:#fff;
-  }
-  .round-box div > span{color:var(--ink3);font-size:11px;display:block}
-  .round-info{margin-top:8px;overflow-wrap:anywhere}
-  .round-info .round-events{grid-column:1/-1}
-  .round-box div b{font-family:var(--mono);font-size:14px;font-weight:600}
-  .round-box div b.big{font-size:16px;color:var(--accent)}
-  .round-box div b.big.muted{color:var(--ink3);font-weight:500}
-  .round-box div b.big.expired{color:var(--warn)}
+    /* ---------- 集群遥测概览带（非对称三看板，真数据主视觉） ---------- */
+    .telemetry-band {
+      display: grid;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.35fr) minmax(0, 1.1fr);
+      gap: 1rem;
+      margin-bottom: 1.25rem;
+      align-items: stretch;
+    }
+    .telemetry-band .ef-panel {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 0.75rem;
+    }
+    .cluster-figs b {
+      font-size: clamp(1.9rem, 3vw, 2.55rem);
+    }
+    .cluster-sub {
+      padding-top: 0.6rem;
+      border-top: 1px solid var(--ef-rule);
+    }
 
-  /* ---------- 自动挤服 ---------- */
-  .btn-queue{
-    background:#c2761f;color:#fff;border:1px solid #c2761f;
-    padding:4px 10px;font-size:12px;border-radius:7px;cursor:pointer;
-    font-weight:600;white-space:nowrap;
-  }
-  .btn-queue:hover{background:#d98a2b;border-color:#d98a2b}
-  .btn-queued{
-    background:#fff4e3;color:#a35c12;border-color:#f0cfa2;
-    animation:pulseq 1.6s ease-in-out infinite;
-  }
-  @keyframes pulseq{0%,100%{box-shadow:0 0 0 0 rgba(194,118,31,.28)}50%{box-shadow:0 0 0 5px rgba(194,118,31,0)}}
-  .queue-banner{
-    display:flex;align-items:center;gap:10px;flex-wrap:wrap;
-    border:1px solid #f0cfa2;background:linear-gradient(90deg,#fff8ee,#fffdf9);
-    border-radius:10px;padding:9px 13px;margin:0 0 12px;font-size:13px;
-  }
-  .queue-banner.ok{border-color:#bfe3cd;background:linear-gradient(90deg,#f1fbf5,#fbfffd)}
-  .queue-banner.bad{border-color:#f2c4bd;background:linear-gradient(90deg,#fdf2f0,#fffbfa)}
-  .queue-banner .qb-main{font-weight:600;color:var(--ink);display:flex;align-items:center;gap:8px}
-  .queue-banner .qb-meta{color:var(--ink3);font-size:12px;font-family:var(--mono)}
-  .queue-banner .qb-hint{color:#a35c12;font-size:12px}
-  .queue-banner .grow{flex:1 1 60px}
-  .queue-banner button,.queue-banner a{
-    background:#fff;border:1px solid var(--line);border-radius:7px;padding:4px 10px;
-    font-size:12px;cursor:pointer;color:var(--ink2);text-decoration:none;font-weight:600;
-  }
-  .queue-banner button:hover,.queue-banner a:hover{border-color:#d8a86b;color:#a35c12}
-  .queue-banner a.qb-go{background:#1f7a4d;color:#fff;border-color:#1f7a4d}
-  .queue-banner a.qb-go:hover{background:#25925c;color:#fff;border-color:#25925c}
-  .spin{display:inline-block;width:12px;height:12px;border:2px solid #e8c79b;
-    border-top-color:#c2761f;border-radius:50%;animation:spin .9s linear infinite;flex:none}
-  @keyframes spin{to{transform:rotate(360deg)}}
-  .cmd-box{
-    display:flex;gap:8px;align-items:center;margin-top:6px;
-    background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 10px;
-  }
-  .cmd-box code{flex:1;font-family:var(--mono);font-size:12px;word-break:break-all;color:var(--ink)}
+    .occ-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 0.65rem;
+      flex: 1;
+      justify-content: flex-end;
+    }
+    .occ-bars {
+      height: 6.5rem;
+      padding-bottom: 0;
+      margin-bottom: 1.35rem;
+      gap: 5px;
+    }
+    .occ-bars > li {
+      cursor: pointer;
+    }
+    .occ-bars > li.is-offline {
+      background: var(--ef-hatch);
+      border: 1px dashed var(--ef-rule);
+      height: 18% !important;
+    }
+    .occ-bars > li > button {
+      position: absolute;
+      inset: 0;
+      border: 0;
+      padding: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+    .occ-bars > li > button:focus-visible {
+      outline: 2px solid var(--ef-trace);
+      outline-offset: 1px;
+    }
+    .occ-caption {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.4rem;
+      font-size: 0.76rem;
+      color: var(--ef-ink-2);
+    }
 
-  /* ---------- 主功能切换 / GOC 奇术终端 ---------- */
-  .nav-tabs{
-    display:inline-flex;gap:3px;flex-wrap:wrap;padding:3px;
-    background:var(--panel3);border:1px solid var(--line);border-radius:10px;
-  }
-  .nav-tab{
-    display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:7px;
-    font-size:13px;font-weight:600;color:var(--ink2);background:transparent;border:none;
-    cursor:pointer;transition:.15s;
-  }
-  .nav-tab:hover{background:var(--panel2);color:var(--accent)}
-  .nav-tab.active{background:var(--accent);color:#fff;box-shadow:0 2px 8px rgba(91,75,214,.25)}
-  .nav-tab .tab-tag{
-    font-size:10.5px;padding:1px 6px;border-radius:10px;font-weight:600;
-    background:var(--accentbg);color:var(--accent);
-  }
-  .nav-tab.active .tab-tag{background:rgba(255,255,255,.22);color:#fff}
-  .goc-bar{
-    display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;
-    background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px;
-    font-size:13px;color:var(--ink2);
-  }
-  .goc-bar b{color:var(--ink)}
-  .goc-wrap{
-    border-radius:12px;overflow:hidden;border:1px solid #155780;background:#101f37;
-    box-shadow:0 12px 34px rgba(16,28,56,.14);
-  }
-  #goc-frame{display:block;width:100%;height:670px;border:0;background:#101f37}
+    .uplink-ledger {
+      margin-top: 0;
+    }
+    .uplink-ledger > li {
+      padding: 0.42rem 0;
+      font-size: 0.85rem;
+    }
+    .uplink-acts {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      padding-top: 0.35rem;
+    }
 
-  /* ---------- RX 美化资源站 ---------- */
-  .rx-crumbs{
-    display:flex;align-items:center;gap:4px;flex-wrap:wrap;flex:1 1 260px;min-width:180px;
-    font-size:13px;
-  }
-  .rx-crumb{
-    background:var(--panel2);color:var(--ink2);border:1px solid var(--line);
-    border-radius:7px;padding:4px 9px;font-size:12.5px;font-weight:600;
-  }
-  .rx-crumb:hover{border-color:#c9c2f8;color:var(--accent)}
-  .rx-crumb.cur{background:var(--accentbg);color:var(--accent);border-color:#c9c2f8}
-  .rx-sep{color:var(--ink3);font-size:12px;padding:0 1px}
-  #rx-search{flex:1 1 220px;min-width:160px}
-  .rx-name{display:flex;align-items:center;gap:8px;font-weight:500}
-  .rx-name.dir{font-weight:600;color:var(--ink)}
-  .rx-parent{font-family:var(--mono);font-size:11.5px;color:var(--ink3);margin-top:2px}
-  .rx-icon{font-size:15px;line-height:1;flex:none}
-  .rx-meta{font-family:var(--mono);font-size:12.5px;color:var(--ink2);white-space:nowrap}
-  .rx-readme{
-    margin-top:14px;padding:14px 16px;border-radius:10px;background:var(--panel);
-    border:1px solid var(--line);font-size:13px;line-height:1.7;color:var(--ink2);
-    word-break:break-word;
-  }
-  .rx-readme b{display:block;color:var(--ink);margin-bottom:4px;font-size:13.5px}
-  .rx-readme a{color:var(--accent);text-decoration:none}
-  .rx-readme a:hover{text-decoration:underline}
-  .rx-more{padding:12px;text-align:center;border-top:1px solid var(--line);background:var(--panel2)}
-  .rx-embed-wrap{
-    border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--panel);
-  }
-  #rx-frame{display:block;width:100%;height:78vh;min-height:640px;border:0;background:#fff}
+    /* ---------- 控制栏（搜索 + 切角筛选块 + 排序） ---------- */
+    .control-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.65rem 0.85rem;
+      margin-bottom: 0.9rem;
+    }
+    .control-bar .ef-search {
+      flex: 1 1 16rem;
+      min-width: 13rem;
+    }
+    .control-bar .ef-search input {
+      min-height: 2.35rem;
+      font-size: 0.9rem;
+    }
+    .filter-chips {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .sort-mobile {
+      display: none;
+      align-items: center;
+      gap: 0.45rem;
+    }
+    .sort-mobile select {
+      padding: 0.35rem 0.6rem;
+      border: 1px solid var(--ef-rule);
+      border-radius: 0;
+      background: var(--ef-panel);
+      color: var(--ef-ink);
+      font: inherit;
+      font-size: 0.85rem;
+    }
 
-  /* ---------- 空态 / 弹窗 / toast ---------- */
-  .empty{padding:52px 20px;text-align:center;color:var(--ink3)}
-  .empty b{display:block;color:var(--ink2);font-size:15px;margin-bottom:6px}
-  .notice{
-    margin-top:14px;padding:11px 14px;border-radius:10px;background:var(--panel);
-    border:1px solid var(--line);font-size:12.5px;color:var(--ink2);
-    display:flex;gap:10px;align-items:center;flex-wrap:wrap;
-  }
-  .notice code{background:var(--accentbg);color:var(--accent);padding:1px 6px;border-radius:5px;font-family:var(--mono);font-size:12px}
-  dialog{
-    border:none;border-radius:14px;padding:0;box-shadow:0 20px 60px rgba(20,16,50,.2);
-    max-width:540px;width:92%;color:var(--ink);
-  }
-  dialog::backdrop{background:rgba(24,20,48,.32)}
-  .dlg-h{padding:18px 20px 0;font-size:15px;font-weight:700}
-  .dlg-b{padding:12px 20px;font-size:13.5px;color:var(--ink2)}
-  .dlg-b p{margin:8px 0}
-  .dlg-b input{width:100%;margin-top:6px;font-family:var(--mono)}
-  .dlg-f{padding:0 20px 18px;display:flex;gap:9px;justify-content:flex-end}
-  #toast{
-    position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);
-    background:#251f4a;color:#fff;padding:10px 18px;border-radius:9px;font-size:13px;
-    opacity:0;pointer-events:none;transition:.22s;box-shadow:0 8px 24px rgba(20,16,50,.28);z-index:99;
-  }
-  #toast.on{opacity:1;transform:translate(-50%,0)}
+    /* ---------- 主服务器数据表 ---------- */
+    .table-panel {
+      padding: 0;
+    }
+    .table-panel > .panel-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 0.5rem 1rem;
+      padding: 0.85rem 1.1rem 0.7rem;
+      border-bottom: 1px solid var(--ef-rule);
+    }
+    .table-panel > .panel-head h2 {
+      margin: 0;
+      font-size: 1rem;
+      font-weight: 800;
+    }
+    .srv-table {
+      width: 100%;
+    }
+    .srv-table th,
+    .srv-table td {
+      padding: 0.52rem 0.55rem;
+    }
+    .srv-table th[data-sort] {
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+    .srv-table th[data-sort]:hover,
+    .srv-table th[data-sort].sorted {
+      color: var(--ef-ink);
+    }
+    .srv-table th[data-sort].sorted {
+      box-shadow: inset 0 -3px 0 var(--ef-trace);
+    }
+    .srv-table tbody tr.row {
+      cursor: pointer;
+      transition: background-color 0.14s;
+    }
+    .srv-table tbody tr.row.open {
+      background: var(--ef-paper);
+      box-shadow: inset 4px 0 0 var(--ef-trace);
+    }
+    .srv-table tbody tr.row.offline {
+      color: var(--ef-ink-2);
+    }
+    .srv-table tbody tr.row.offline td.col-name .srv-title {
+      opacity: 0.75;
+    }
+    .srv-table td {
+      vertical-align: middle;
+    }
 
-  /* ---------- 响应式 ---------- */
-  @media(max-width:1280px){
-    .col-addr{display:none}
-    .name-addr{display:block}
-  }
-  @media(max-width:960px){
-    .server-table,.server-table tbody{display:block}
-    .server-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-    .server-table tr.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;padding:12px}
-    .server-table tr.row td{width:auto;padding:0;min-width:0}
-    .server-table :is(.col-name,.col-mode,.col-events,.actions){grid-column:1/-1}
-    .server-actions{justify-content:flex-start}
-    .server-table tr.detail,.server-table tr.detail>td{display:block}
-    .server-table tr.detail>td{padding:0}
-    .compact-label{display:block;font-size:11px;color:var(--ink3);margin-bottom:3px}
-    #sort-compact{display:block}
-  }
-  @media(max-width:660px){
-    .app{padding:10px 10px 36px}
-    .top{position:static;padding:8px 10px}
-    .top-controls{margin-left:0}
-    .chip{white-space:normal;text-align:left}
-    .nav-tabs{width:100%}
-    .nav-tab{flex:1;padding:5px 7px;font-size:12px}
-    .nav-tab .tab-tag{display:none}
-    .stats{width:100%}
-    .stat{flex:1;justify-content:center;padding-inline:5px}
-    #filter{flex-basis:150px}
-    .detail-inner{padding:12px}
-  }
-</style>
+    .srv-name-cell {
+      display: grid;
+      gap: 0.22rem;
+      min-width: 10rem;
+      max-width: 17.5rem;
+    }
+    .srv-title-line {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      min-width: 0;
+    }
+    .srv-title {
+      font-weight: 700;
+      font-size: 0.9rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .srv-meta-line {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .srv-addr-inline {
+      display: none;
+      font-size: 0.74rem;
+    }
+
+    td.col-map {
+      max-width: 8.5rem;
+    }
+    .map-code {
+      display: block;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-family: var(--ef-font-ui);
+      font-stretch: var(--ef-wide);
+      font-size: 0.8rem;
+      color: var(--ef-ink-2);
+    }
+
+    .round-cell {
+      display: grid;
+      gap: 0.15rem;
+      white-space: nowrap;
+    }
+    .round-time {
+      font-family: var(--ef-font-ui);
+      font-stretch: var(--ef-wide);
+      font-size: 0.96rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+    }
+    .round-time.muted {
+      color: var(--ef-ink-2);
+      font-weight: 500;
+    }
+    .round-time.expired,
+    .round-time.cd-done {
+      display: inline-block;
+      padding: 0 0.35rem;
+      background: var(--ef-signal);
+      color: var(--ef-on-signal);
+      font-size: 0.8rem;
+    }
+    .round-meta {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.74rem;
+      color: var(--ef-ink-2);
+    }
+
+    /* 人数与机械单元格条 */
+    .pop-cell {
+      display: grid;
+      gap: 0.25rem;
+      min-width: 5.5rem;
+    }
+    .pop-num {
+      font-family: var(--ef-font-ui);
+      font-stretch: var(--ef-wide);
+      font-weight: 700;
+      font-size: 0.88rem;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .pop-num .max {
+      color: var(--ef-ink-2);
+      font-weight: 500;
+    }
+    .pop-meter {
+      height: 6px;
+      background:
+        linear-gradient(90deg, var(--ef-ink) calc(var(--p, 0) * 100%), transparent 0),
+        var(--ef-chip);
+      -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(100% / 10 - 1.5px), transparent 0 calc(100% / 10));
+      mask: repeating-linear-gradient(90deg, #000 0 calc(100% / 10 - 1.5px), transparent 0 calc(100% / 10));
+    }
+    .pop-meter.is-full {
+      background:
+        linear-gradient(90deg, var(--ef-signal) 100%, transparent 0),
+        var(--ef-chip);
+      outline: 1px solid var(--ef-ink);
+    }
+
+    .lat-val {
+      font-family: var(--ef-font-ui);
+      font-stretch: var(--ef-wide);
+      font-size: 0.84rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .lat-val.is-high {
+      padding: 0 0.35rem;
+      background: var(--ef-signal);
+      color: var(--ef-on-signal);
+    }
+    .lat-val.is-mid {
+      color: var(--ef-ink-2);
+    }
+
+    .mode-cell {
+      display: grid;
+      gap: 0.15rem;
+      max-width: 7.5rem;
+    }
+    .mode-name {
+      font-family: var(--ef-font-ui);
+      font-stretch: var(--ef-wide);
+      font-size: 0.78rem;
+      font-weight: 700;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* 覆写 round-info 样式为 Endfield 直角细线风格 */
+    .col-events {
+      min-width: 6.5rem;
+      max-width: 11.5rem;
+      font-size: 0.76rem;
+      color: var(--ef-ink-2);
+    }
+    .round-event-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.25rem 0.45rem;
+      margin-top: 0;
+    }
+    .round-event {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+      font-family: var(--ef-font-ui);
+      font-size: 0.75rem;
+      font-weight: 600;
+      line-height: 1.4;
+      color: var(--ef-ink);
+      overflow-wrap: anywhere;
+    }
+    .round-event-icon {
+      display: inline-grid;
+      place-items: center;
+      width: 17px;
+      height: 17px;
+      flex: 0 0 17px;
+      border: 1px solid var(--ef-ink);
+      border-radius: 0;
+      background: var(--ef-panel);
+      color: var(--ef-ink);
+      font: 700 11px/1 var(--ef-font-ui);
+    }
+    .round-event-icon::before {
+      content: attr(data-icon);
+    }
+    .round-event-icon[data-icon="⚠"] {
+      background: var(--ef-signal);
+      color: var(--ef-on-signal);
+      border-color: var(--ef-on-signal);
+    }
+
+    .srv-actions {
+      display: flex;
+      flex-wrap: nowrap;
+      justify-content: flex-end;
+      gap: 0.3rem;
+    }
+    .srv-actions .ef-btn.small {
+      padding: 0.25rem calc(0.45rem + var(--ef-cut)) 0.25rem 0.55rem;
+      font-size: 0.78rem;
+    }
+    .btn-queued {
+      background: var(--ef-hatch), var(--ef-signal) !important;
+      color: var(--ef-on-signal) !important;
+    }
+    .btn-queue-act {
+      --fill: var(--ef-signal);
+      color: var(--ef-on-signal);
+    }
+
+    .compact-label {
+      display: none;
+      font-size: 0.65rem;
+      font-stretch: var(--ef-wider);
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ef-ink-2);
+      margin-bottom: 0.15rem;
+    }
+
+    /* ---------- 展开详情抽屉行 ---------- */
+    tr.detail:hover {
+      background: transparent !important;
+      box-shadow: none !important;
+    }
+    tr.detail > td {
+      padding: 0;
+      background: var(--ef-paper);
+      border-bottom: 1px solid var(--ef-ink);
+    }
+    .detail-inner {
+      display: grid;
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+      gap: 1.25rem;
+      padding: 1.15rem 1.25rem;
+      border-left: 4px solid var(--ef-trace);
+    }
+    .detail-col {
+      display: grid;
+      gap: 1rem;
+      align-content: start;
+      min-width: 0;
+    }
+    .dsec {
+      min-width: 0;
+    }
+    .dsec-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding-bottom: 0.45rem;
+      margin-bottom: 0.6rem;
+      border-bottom: 1px solid var(--ef-ink);
+    }
+    .dsec-head h4 {
+      margin: 0;
+      font-size: 0.88rem;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .round-box {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+      gap: 0.65rem 1rem;
+      padding: 0.75rem 0.9rem;
+      border: 1px solid var(--ef-rule);
+      background: var(--ef-panel);
+    }
+    .round-box.round-info {
+      margin-top: 0.6rem;
+    }
+    .round-box > div > span {
+      display: block;
+      font-size: 0.7rem;
+      color: var(--ef-ink-2);
+      margin-bottom: 0.1rem;
+    }
+    .round-box > div > b {
+      font-family: var(--ef-font-ui);
+      font-stretch: var(--ef-wide);
+      font-size: 0.92rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .round-box > div > b.big {
+      font-size: 1.2rem;
+      font-weight: 800;
+    }
+    .round-box .round-events {
+      grid-column: 1 / -1;
+    }
+    .round-box .round-note {
+      grid-column: 1 / -1;
+      padding-top: 0.45rem;
+      border-top: 1px solid var(--ef-rule);
+      font-size: 0.8rem;
+      color: var(--ef-ink-2);
+      font-weight: 400;
+      font-family: var(--ef-font-text);
+    }
+
+    .scroll-box {
+      max-height: 15.5rem;
+      overflow-y: auto;
+      border: 1px solid var(--ef-rule);
+      background: var(--ef-panel);
+    }
+    .phead,
+    .prow {
+      display: grid;
+      grid-template-columns: 2.5rem minmax(0, 1fr) 4rem 5rem;
+      gap: 0.5rem;
+      align-items: center;
+      padding: 0.35rem 0.65rem;
+      border-bottom: 1px solid var(--ef-rule);
+      font-size: 0.82rem;
+      font-variant-numeric: tabular-nums;
+    }
+    .phead {
+      position: sticky;
+      top: 0;
+      background: var(--ef-panel);
+      border-bottom: 1px solid var(--ef-ink);
+      font-size: 0.68rem;
+      font-stretch: var(--ef-wider);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--ef-ink-2);
+    }
+    .prow:last-child {
+      border-bottom: 0;
+    }
+    .phead .r,
+    .pscore,
+    .ptime,
+    .idx {
+      text-align: right;
+      font-family: var(--ef-font-ui);
+      font-stretch: var(--ef-wide);
+      color: var(--ef-ink-2);
+    }
+    .pname {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-weight: 600;
+    }
+
+    .rule-filter {
+      width: 11rem;
+      max-width: 100%;
+      padding: 0.28rem 0.55rem;
+      border: 1px solid var(--ef-rule);
+      border-radius: 0;
+      background: var(--ef-panel);
+      color: var(--ef-ink);
+      font: inherit;
+      font-size: 0.8rem;
+    }
+    .rule-filter:focus-visible {
+      border-color: var(--ef-ink);
+      outline: 2px solid var(--ef-trace);
+      outline-offset: -1px;
+    }
+    .rhead,
+    .rrow {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 0.6rem;
+      padding: 0.32rem 0.65rem;
+      border-bottom: 1px solid var(--ef-rule);
+      font-size: 0.78rem;
+    }
+    .rhead {
+      position: sticky;
+      top: 0;
+      background: var(--ef-panel);
+      border-bottom: 1px solid var(--ef-ink);
+      font-size: 0.68rem;
+      font-stretch: var(--ef-wider);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--ef-ink-2);
+    }
+    .rrow:last-child {
+      border-bottom: 0;
+    }
+    .rk {
+      font-family: var(--ef-font-mono);
+      color: var(--ef-ink-2);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .rv {
+      font-family: var(--ef-font-mono);
+      word-break: break-all;
+    }
+
+    .detail-kv {
+      margin-top: 0.75rem;
+      background: var(--ef-panel);
+      border: 1px solid var(--ef-rule);
+      padding: 0 0.75rem;
+    }
+    .detail-kv > li {
+      padding: 0.38rem 0;
+      font-size: 0.8rem;
+    }
+    .detail-kv code {
+      font-family: var(--ef-font-mono);
+      font-size: 0.78rem;
+    }
+
+    .empty-box {
+      padding: 2.25rem 1.25rem;
+      background: var(--ef-hatch);
+      border-top: 1px solid var(--ef-rule);
+    }
+    .empty-card {
+      max-width: 34rem;
+      padding: 1rem 1.15rem;
+      background: var(--ef-panel);
+      border: 1px solid var(--ef-ink);
+    }
+    .empty-card b {
+      display: block;
+      font-size: 1rem;
+      margin-bottom: 0.25rem;
+    }
+    .empty-card p {
+      margin: 0;
+      color: var(--ef-ink-2);
+      font-size: 0.88rem;
+    }
+
+    .page-notice {
+      margin-top: 1.15rem;
+      font-size: 0.86rem;
+    }
+    .page-notice code {
+      font-family: var(--ef-font-mono);
+      font-size: 0.82em;
+      padding: 0.05rem 0.3rem;
+      border: 1px solid var(--ef-rule);
+      background: var(--ef-paper);
+    }
+
+    /* ---------- GOC 奇术终端视图 ---------- */
+    .sub-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      margin-bottom: 1rem;
+      padding: 0.7rem 1rem;
+      border: 1px solid var(--ef-rule);
+      background: var(--ef-panel);
+    }
+    .goc-wrap {
+      border: 1px solid var(--ef-ink);
+      background: #101f37;
+    }
+    #goc-frame {
+      display: block;
+      width: 100%;
+      height: 670px;
+      border: 0;
+      background: #101f37;
+    }
+
+    /* ---------- RX 美化资源站视图 ---------- */
+    .rx-toolbar {
+      display: grid;
+      gap: 0.65rem;
+      margin-bottom: 0.9rem;
+    }
+    .rx-search-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.55rem;
+    }
+    .rx-search-row .ef-search {
+      flex: 1 1 18rem;
+      min-width: 13rem;
+    }
+    .rx-search-row .ef-search input {
+      min-height: 2.3rem;
+      font-size: 0.9rem;
+    }
+    .rx-crumbs {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .rx-sep {
+      color: var(--ef-ink-2);
+      font-family: var(--ef-font-ui);
+      font-size: 0.8rem;
+    }
+    .rx-name-cell {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      min-width: 0;
+    }
+    .rx-dir-name {
+      font-weight: 700;
+    }
+    .rx-parent {
+      font-family: var(--ef-font-mono);
+      font-size: 0.74rem;
+      color: var(--ef-ink-2);
+      margin-top: 0.15rem;
+    }
+    .rx-more {
+      padding: 0.85rem;
+      text-align: center;
+      border-top: 1px solid var(--ef-rule);
+      background: var(--ef-paper);
+    }
+    .rx-readme {
+      margin-top: 1rem;
+      font-size: 0.88rem;
+      line-height: 1.7;
+      word-break: break-word;
+    }
+    .rx-readme a {
+      text-decoration: underline;
+      text-decoration-color: var(--ef-signal);
+      text-decoration-thickness: 0.35em;
+      text-underline-offset: -0.15em;
+      text-decoration-skip-ink: none;
+    }
+    :root[data-theme="dark"] .rx-readme a {
+      text-decoration-thickness: 1.5px;
+      text-underline-offset: 0.22em;
+    }
+    .rx-embed-wrap {
+      border: 1px solid var(--ef-ink);
+      background: var(--ef-panel);
+    }
+    #rx-frame {
+      display: block;
+      width: 100%;
+      height: 76vh;
+      min-height: 620px;
+      border: 0;
+      background: #ffffff;
+    }
+
+    /* ---------- 对话框补充 ---------- */
+    .ef-dialog {
+      width: min(34rem, calc(100% - 2 * var(--ef-pad)));
+    }
+    .cmd-box {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      padding: 0.5rem 0.65rem;
+      border: 1px solid var(--ef-rule);
+      background: var(--ef-paper);
+      margin-bottom: 0.9rem;
+    }
+    .cmd-box code {
+      flex: 1;
+      font-family: var(--ef-font-mono);
+      font-size: 0.78rem;
+      word-break: break-all;
+    }
+    .about-list {
+      margin: 0 0 1rem;
+      padding: 0;
+      list-style: none;
+      border-top: 1px solid var(--ef-rule);
+    }
+    .about-list > li {
+      padding: 0.55rem 0;
+      border-bottom: 1px solid var(--ef-rule);
+      font-size: 0.88rem;
+      color: var(--ef-ink-2);
+    }
+    .about-list > li b {
+      color: var(--ef-ink);
+    }
+    .about-list code {
+      font-family: var(--ef-font-mono);
+      font-size: 0.82em;
+      padding: 0.05rem 0.25rem;
+      border: 1px solid var(--ef-rule);
+      background: var(--ef-paper);
+      color: var(--ef-ink);
+    }
+
+    /* ---------- 响应式（桌面 / 平板 / 375px 手机零横向溢出） ---------- */
+    @media (max-width: 1420px) {
+      .col-addr {
+        display: none;
+      }
+      .srv-addr-inline {
+        display: inline;
+      }
+    }
+
+    @media (max-width: 1120px) {
+      .col-mode {
+        display: none;
+      }
+    }
+
+    @media (max-width: 1020px) {
+      .telemetry-band {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      }
+      .telemetry-band .occ-panel {
+        grid-column: 1 / -1;
+        order: 3;
+      }
+    }
+
+    @media (max-width: 820px) {
+      .col-mode {
+        display: block;
+      }
+      .telemetry-band {
+        grid-template-columns: 1fr;
+      }
+      .detail-inner {
+        grid-template-columns: 1fr;
+      }
+      .sort-mobile {
+        display: flex;
+      }
+      .srv-table {
+        min-width: 0;
+      }
+      .srv-table thead {
+        display: none;
+      }
+      .srv-table tbody,
+      .srv-table tr.row,
+      .srv-table tr.detail,
+      .srv-table tr.detail > td {
+        display: block;
+        width: 100%;
+      }
+      .srv-table tr.row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 0.55rem 0.75rem;
+        padding: 0.85rem 0.9rem;
+        border-bottom: 1px solid var(--ef-rule);
+      }
+      .srv-table tr.row > td {
+        display: block;
+        padding: 0;
+        border: 0;
+        min-width: 0;
+        max-width: none;
+        overflow: hidden;
+      }
+      .srv-table td.col-addr {
+        display: none;
+      }
+      .srv-table td.col-name,
+      .srv-table td.col-events,
+      .srv-table td.actions {
+        grid-column: 1 / -1;
+      }
+      .srv-name-cell {
+        min-width: 0;
+        max-width: none;
+      }
+      .col-events {
+        min-width: 0;
+        max-width: none;
+      }
+      .mode-cell {
+        max-width: 100%;
+      }
+      .compact-label {
+        display: block;
+      }
+      .srv-actions {
+        justify-content: flex-start;
+        flex-wrap: wrap;
+        padding-top: 0.35rem;
+        border-top: 1px solid var(--ef-rule);
+      }
+      .rx-table {
+        min-width: 0 !important;
+      }
+      .rx-table th.col-rx-time,
+      .rx-table td.col-rx-time {
+        display: none;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .ef-cmdbar {
+        gap: 0 0.75rem;
+      }
+      .ef-cmdbar nav a {
+        min-height: 2.9rem;
+        padding: 0.25rem 0.7rem;
+        font-size: 0.85rem;
+      }
+      .ef-cmdbar nav a#tab-servers {
+        padding-right: 2.1rem;
+      }
+      .ef-cmdbar .util {
+        width: 100%;
+        justify-content: flex-end;
+        padding: 0.45rem 0;
+        border-top: 1px solid #2b2b2b;
+      }
+      .qb-acts {
+        margin-left: 0;
+      }
+    }
+  </style>
 </head>
-<body>
-<div class="app">
+<body class="ef ef-contours">
+  <div class="ef-tri" aria-hidden="true"><i></i><i></i><i></i></div>
 
-  <header class="top">
-    <div class="brand">
-      <div class="logo">
-        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round">
-          <circle cx="11" cy="11" r="7"/><path d="M20 20l-4.2-4.2"/><path d="M11 8v6M8 11h6" stroke-width="1.6"/>
-        </svg>
-      </div>
-      <div>
-        <h1>NeoProbe <span class="badge-web">GitHub Pages</span></h1>
-      </div>
-    </div>
-    <div class="nav-tabs" role="tablist" aria-label="功能模块">
-      <button class="nav-tab active" id="tab-servers" data-view="servers" role="tab" aria-selected="true" type="button">服务器监控</button>
-      <button class="nav-tab" id="tab-goc" data-view="goc" role="tab" aria-selected="false" type="button">GOC 奇术终端 <span class="tab-tag">训练</span></button>
-      <button class="nav-tab" id="tab-rx" data-view="rx" role="tab" aria-selected="false" type="button">RX 美化资源站</button>
-    </div>
-
-    <div class="top-controls">
-      <button class="chip" id="bridge-chip" type="button" title="可选连接本机 NeoProbe 开启本机 UDP 挤服与本机延迟">
-        <span class="dot pause" id="bridge-dot"></span>
-        <span id="bridge-text">本机桥接: 未连接</span>
-      </button>
-      <button class="chip" id="snap-chip" type="button" title="A2S 快照由 GitHub Actions 定时采集，点击重新加载">
-        <span class="dot pause" id="snap-dot"></span>
-        <span id="snap-text">快照加载中…</span>
-      </button>
-      <button class="chip" id="rounds-chip" type="button" title="点击配置自定义回合接口（status.php / rounds.php）">
-        <span class="dot pause" id="rounds-dot"></span>
-        <span id="rounds-text">回合直连中…</span>
-      </button>
+  <header class="ef-cmdbar">
+    <a class="brand" href="#servers" id="brand-home">
+      <span class="seal" aria-hidden="true">N</span>
+      <span>NEOPROBE</span>
+    </a>
+    <nav role="tablist" aria-label="功能分区">
+      <a href="#servers" id="tab-servers" data-view="servers" role="tab" aria-selected="true" aria-current="page">
+        服务器监控<small>SERVERS</small>
+        <span class="count" id="nav-online-count" aria-label="在线服务器数">0</span>
+      </a>
+      <a href="#goc" id="tab-goc" data-view="goc" role="tab" aria-selected="false">
+        GOC 奇术终端<small>TRAINING</small>
+      </a>
+      <a href="#rx" id="tab-rx" data-view="rx" role="tab" aria-selected="false">
+        RX 美化资源站<small>ARCHIVE</small>
+      </a>
+    </nav>
+    <div class="util">
+      <a href="https://github.com/huyuchengnb-rgb/neoprobe/releases/latest" target="_blank" rel="noopener">下载桌面版</a>
+      <button class="ef-btn small" id="btn-about" type="button">说明</button>
+      <button class="ef-btn small" id="btn-theme" type="button" data-theme-toggle>深浅</button>
     </div>
   </header>
 
-  <div class="queue-banner" id="queue-banner" hidden></div>
+  <main>
+    <section class="queue-banner" id="queue-banner" hidden aria-live="polite"></section>
 
-  <section id="view-servers">
-    <div class="bar">
-      <div class="stats">
-        <div class="stat stat-online"><span>在线</span><b id="s-online">0</b></div>
-        <div class="stat"><span>收录</span><b id="s-total">0</b></div>
-        <div class="stat stat-players"><span>总玩家</span><b id="s-players">0</b></div>
-      </div>
-      <input id="filter" type="text" placeholder="搜索服务器、地图、模式或地址" aria-label="搜索服务器" autocomplete="off">
-      <button class="btn-ghost btn-sm" id="btn-clear-filter" type="button" hidden>清除筛选</button>
-      <select id="sort-compact" aria-label="服务器排序">
-        <option value="players">按人数</option>
-        <option value="name">按名称</option>
-        <option value="rounds">按剩余局数</option>
-        <option value="map">按地图</option>
-        <option value="rtt">按延迟</option>
-        <option value="mode">按游戏模式</option>
-        <option value="address">按地址</option>
-      </select>
-      <button class="btn-ghost" id="btn-rounds-toggle" title="暂停或恢复回合接口实时轮询">暂停回合</button>
-      <button class="btn-primary" id="btn-refresh" title="同时刷新静态快照和实时回合接口">立即刷新</button>
-      <button class="btn-ghost" id="btn-about" title="了解网页版的数据源">说明</button>
-    </div>
-
-  <div class="panel">
-    <div class="table-wrap">
-      <table class="server-table">
-        <thead>
-          <tr>
-            <th class="col-name" data-sort="name">服务器</th>
-            <th class="col-map" data-sort="map">地图</th>
-            <th class="col-round" data-sort="rounds">回合 / 剩余</th>
-            <th class="col-players" data-sort="players">人数</th>
-            <th class="col-lat" data-sort="rtt" title="GitHub Actions 采集节点测得的 UDP 延迟，非访客本地延迟">节点延迟</th>
-            <th class="col-mode" data-sort="mode">游戏 / 回合模式</th>
-            <th class="col-events">战局事件</th>
-            <th class="col-addr" data-sort="address">地址</th>
-            <th class="actions">操作</th>
-          </tr>
-        </thead>
-        <tbody id="tbody"></tbody>
-      </table>
-      <div class="empty" id="empty" hidden>
-        <b id="empty-title">暂无服务器数据</b>
-        <span id="empty-message">可以点“立即刷新”重试。</span>
-      </div>
-    </div>
-  </div>
-
-  <div class="notice">
-    <span>挤服说明：未连接本机桥接时，点击满员服的「挤服」会以<b>网页守候</b>模式轮询（受限于 GitHub Actions 快照频率，约 5 分钟更新一轮），空位出现时自动响铃 + 桌面通知并拉起 <code>steam://connect</code>；若在本机运行带桥接参数的 <code>NeoProbe</code>（点顶栏「本机桥接」查看命令），网页即可直接遥控本机做 <b>本机 UDP 挤服</b>。</span>
-  </div>
-  </section>
-
-  <section id="view-goc" hidden>
-    <div class="goc-bar">
-      <span><b>GOC 奇术终端 · 训练模式</b>（含 4 关考试 / 小题特训 / 本地最佳计时 · 排队挤服期间可在后台保持自动抢位）</span>
-      <div class="grow"></div>
-      <a class="btn-ghost btn-link btn-sm" href="./goc.html" target="_blank" rel="noopener">新窗口打开</a>
-      <button class="btn-ghost btn-sm" id="btn-goc-back" type="button">返回服务器列表</button>
-    </div>
-    <div class="goc-wrap">
-      <iframe id="goc-frame" title="GOC 奇术终端 · 训练模式" loading="lazy"></iframe>
-    </div>
-  </section>
-
-  <section id="view-rx" hidden>
-    <div class="goc-bar">
-      <span><b>RX 美化资源站</b>（直连 <a href="https://rx.l1ght.xyz/" target="_blank" rel="noopener" style="color:var(--accent);text-decoration:none">rx.l1ght.xyz</a> · OpenList Powered by L1gHT <span id="rx-announce" class="muted"></span>）</span>
-      <div class="grow"></div>
-      <button class="btn-ghost btn-sm" id="btn-rx-mode" type="button" title="在清爽原生列表和原站 OpenList 页面间切换">切换原站视图</button>
-      <a class="btn-ghost btn-link btn-sm" href="https://rx.l1ght.xyz/" target="_blank" rel="noopener">新窗口打开</a>
-      <button class="btn-ghost btn-sm" id="btn-rx-back" type="button">返回服务器列表</button>
-    </div>
-
-    <div id="rx-native">
-      <div class="bar">
-        <div class="rx-crumbs" id="rx-crumbs"></div>
-        <input id="rx-search" type="text" placeholder="过滤当前目录，回车全站搜索（按 / 聚焦）" autocomplete="off">
-        <button class="btn-primary btn-sm" id="btn-rx-search" type="button">全站搜索</button>
-        <button class="btn-ghost btn-sm" id="btn-rx-clear" type="button" hidden>返回目录</button>
-        <button class="btn-ghost btn-sm" id="btn-rx-refresh" type="button">刷新</button>
+    <!-- ==================== 视图一：服务器监控控制台 ==================== -->
+    <section id="view-servers">
+      <div class="ef-head">
+        <h1>服务器集群 <small>// SERVERS</small></h1>
+        <p>GitHub Actions 定时采集 A2S 状态，访客浏览器每 10 秒直连回合接口并在本地按秒倒计时。</p>
       </div>
 
-      <div class="panel">
-        <div class="table-wrap">
-          <table>
+      <div class="telemetry-band">
+        <section class="ef-panel cut-br">
+          <h2>
+            <span class="ef-pair"><span class="ef-eyebrow slash">CLUSTER</span><span>集群读数</span></span>
+            <small class="ef-field" id="cluster-updated">等待快照</small>
+          </h2>
+          <div class="ef-figs cluster-figs">
+            <div><b id="s-online">0</b><span>在线服</span></div>
+            <div><b id="s-players">0</b><span>总玩家</span></div>
+            <div id="s-full-box"><b id="s-full">0</b><span>满员服</span></div>
+          </div>
+          <ul class="ef-facts cluster-sub">
+            <li class="ef-field">收录 <span id="s-total">0</span> 台</li>
+            <li class="ef-field">当前空位 <span id="s-free">0</span></li>
+            <li class="ef-field" id="s-mode-label">快照视角</li>
+          </ul>
+        </section>
+
+        <section class="ef-panel occ-panel">
+          <h2>
+            <span class="ef-pair"><span class="ef-eyebrow slash">OCCUPANCY</span><span>上座率分布</span></span>
+            <small class="ef-field" id="occ-summary">0%</small>
+          </h2>
+          <div class="occ-wrap">
+            <ol class="ef-bars occ-bars" id="occ-bars" aria-label="各服务器上座率柱图"></ol>
+            <div class="occ-caption">
+              <span>点击柱条可定位并展开对应服务器</span>
+              <span class="ef-field">黄标 = 满员</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="ef-panel cut-bl tab-right">
+          <h2>
+            <span class="ef-pair"><span class="ef-eyebrow slash">UPLINK</span><span>采集与桥接</span></span>
+            <small class="ef-field" id="uplink-tag">WEB</small>
+          </h2>
+          <ul class="ef-ledger uplink-ledger">
+            <li><span>A2S 状态源</span><span class="ef-field" id="snap-text">快照加载中…</span></li>
+            <li><span>回合接口</span><span class="ef-field" id="rounds-text">回合直连中…</span></li>
+            <li><span>本机桥接</span><span class="ef-field" id="bridge-text">未连接</span></li>
+          </ul>
+          <div class="uplink-acts">
+            <button class="ef-btn small go" id="btn-refresh" type="button">立即刷新</button>
+            <button class="ef-btn small" id="bridge-chip" type="button" title="连接本机 NeoProbe 开启实时 UDP 挤服与本机延迟">本机桥接</button>
+            <button class="ef-btn small" id="rounds-chip" type="button" title="配置自定义回合接口地址">回合接口</button>
+            <button class="ef-btn small" id="btn-rounds-toggle" type="button">暂停回合</button>
+          </div>
+        </section>
+      </div>
+
+      <div class="control-bar">
+        <label class="ef-search" aria-label="搜索服务器">
+          <input id="filter" type="text" placeholder="筛选名称 / 地图 / 回合模式 / 地址（按 / 聚焦）" autocomplete="off" />
+        </label>
+        <div class="filter-chips" role="group" aria-label="按状态筛选">
+          <button class="ef-chip is-active" type="button" data-quick="all" aria-pressed="true">全部 <span class="n" id="cnt-all">0</span></button>
+          <button class="ef-chip" type="button" data-quick="open" aria-pressed="false">有空位 <span class="n" id="cnt-open">0</span></button>
+          <button class="ef-chip" type="button" data-quick="full" aria-pressed="false">满员 <span class="n" id="cnt-full">0</span></button>
+          <button class="ef-chip" type="button" data-quick="rounds" aria-pressed="false">有回合 <span class="n" id="cnt-rounds">0</span></button>
+        </div>
+        <div class="sort-mobile">
+          <span class="ef-eyebrow">排序</span>
+          <select id="sort-compact" aria-label="服务器排序方式">
+            <option value="players">人数优先</option>
+            <option value="rounds">剩余回合</option>
+            <option value="rtt">延迟最低</option>
+            <option value="name">服务器名</option>
+            <option value="map">地图名称</option>
+          </select>
+        </div>
+        <button class="ef-btn small" id="btn-clear-filter" type="button" hidden>清除筛选</button>
+      </div>
+
+      <section class="ef-panel table-panel">
+        <div class="panel-head">
+          <h2><span class="ef-pair"><span class="ef-eyebrow slash">NODES</span><span>服务器实时列表</span></span></h2>
+          <span class="ef-field" id="list-summary">0 / 0 台</span>
+        </div>
+        <div class="ef-table-wrap">
+          <table class="ef-table srv-table">
             <thead>
               <tr>
-                <th id="rx-th-name">名称</th>
-                <th style="width:110px">大小</th>
-                <th style="width:160px">修改时间</th>
-                <th style="width:155px;text-align:right">操作</th>
+                <th data-sort="name">服务器</th>
+                <th class="col-map" data-sort="map">地图</th>
+                <th class="col-round" data-sort="rounds">回合 / 剩余</th>
+                <th class="num" data-sort="players">人数</th>
+                <th class="num col-lat" id="th-lat" data-sort="rtt" title="未桥接时显示 GitHub Actions 采集节点延迟">节点延迟</th>
+                <th class="col-mode" data-sort="mode">游戏 / 回合模式</th>
+                <th class="col-events">战局事件</th>
+                <th class="col-addr" data-sort="address">地址</th>
+                <th style="text-align:right">操作</th>
               </tr>
             </thead>
-            <tbody id="rx-tbody"></tbody>
+            <tbody id="tbody"></tbody>
           </table>
-          <div class="empty" id="rx-empty" hidden>
-            <b id="rx-empty-title">正在加载目录…</b>
-            <span id="rx-empty-sub">正在连接 rx.l1ght.xyz</span>
+          <div class="empty-box" id="empty" hidden>
+            <div class="empty-card">
+              <b id="empty-title">当前还没有服务器数据</b>
+              <p id="empty-message">等待数据加载完成，或点击“立即刷新”重新获取服务器列表。</p>
+            </div>
           </div>
-          <div class="rx-more" id="rx-more" hidden>
-            <button class="btn-ghost btn-sm" id="btn-rx-more" type="button">加载更多文件</button>
-          </div>
+        </div>
+      </section>
+
+      <p class="ef-notice page-notice" data-flag="挤服说明">
+        <span>未连接本机桥接时，点击满员服务器的“挤服”会以网页守候模式轮询快照（约每 5 分钟一轮），空位出现时自动响铃、发送桌面通知并拉起 <code>steam://connect</code>；若本机运行 <code>NeoProbe.exe --serve --cors-origin https://huyuchengnb-rgb.github.io</code> 并点上方“本机桥接”，网页即可接管本机做 3 秒实时 UDP 抢位。</span>
+      </p>
+    </section>
+
+    <!-- ==================== 视图二：GOC 奇术终端 ==================== -->
+    <section id="view-goc" hidden>
+      <div class="ef-head">
+        <h1>GOC 奇术终端 <small>// TRAINING</small></h1>
+        <p>四关单项训练与连考计时（能量校准 / 西蒙符印 / 密码破解 / 符文转轮），排队挤服期间切过来练手不会中断后台抢位。</p>
+      </div>
+      <div class="sub-bar">
+        <span class="ef-field">来源：bairen048-design/RXSEND │ B站 小小白仁ovo</span>
+        <div class="ef-actions">
+          <a class="ef-btn small" href="./goc.html" target="_blank" rel="noopener">新窗口打开</a>
+          <button class="ef-btn small go" id="btn-goc-back" type="button">返回服务器列表</button>
+        </div>
+      </div>
+      <div class="goc-wrap">
+        <iframe id="goc-frame" title="GOC 奇术终端 · 训练模式" loading="lazy"></iframe>
+      </div>
+    </section>
+
+    <!-- ==================== 视图三：RX 美化资源站 ==================== -->
+    <section id="view-rx" hidden>
+      <div class="ef-head">
+        <h1>RX 美化资源站 <small>// ARCHIVE</small></h1>
+        <p>直连 rx.l1ght.xyz（OpenList Powered by L1gHT），支持目录浏览、当前目录过滤、全站检索与下载直链复制。<span id="rx-announce"></span></p>
+      </div>
+
+      <div class="sub-bar">
+        <div class="rx-crumbs" id="rx-crumbs" aria-label="资源目录路径"></div>
+        <div class="ef-actions">
+          <button class="ef-btn small" id="btn-rx-mode" type="button">切换原站视图</button>
+          <a class="ef-btn small" href="https://rx.l1ght.xyz/" target="_blank" rel="noopener">新窗口打开</a>
+          <button class="ef-btn small go" id="btn-rx-back" type="button">返回服务器列表</button>
         </div>
       </div>
 
-      <div class="rx-readme" id="rx-readme" hidden></div>
-    </div>
+      <div id="rx-native">
+        <div class="rx-toolbar">
+          <div class="rx-search-row">
+            <label class="ef-search" aria-label="搜索美化资源">
+              <input id="rx-search" type="text" placeholder="过滤当前目录，按回车进行全站搜索（按 / 聚焦）" autocomplete="off" />
+            </label>
+            <button class="ef-btn small go" id="btn-rx-search" type="button">全站搜索</button>
+            <button class="ef-btn small" id="btn-rx-clear" type="button" hidden>返回目录</button>
+            <button class="ef-btn small" id="btn-rx-refresh" type="button">刷新目录</button>
+          </div>
+        </div>
 
-    <div class="rx-embed-wrap" id="rx-embed" hidden>
-      <iframe id="rx-frame" title="RX 美化资源站（原站视图）" loading="lazy"></iframe>
-    </div>
-  </section>
+        <section class="ef-panel table-panel">
+          <div class="ef-table-wrap">
+            <table class="ef-table rx-table">
+              <thead>
+                <tr>
+                  <th id="rx-th-name">名称</th>
+                  <th class="num" style="width:7.5rem">大小</th>
+                  <th class="col-rx-time" style="width:11rem">修改时间</th>
+                  <th style="width:10.5rem;text-align:right">操作</th>
+                </tr>
+              </thead>
+              <tbody id="rx-tbody"></tbody>
+            </table>
+            <div class="empty-box" id="rx-empty" hidden>
+              <div class="empty-card">
+                <b id="rx-empty-title">正在读取资源目录…</b>
+                <p id="rx-empty-sub">正在直连 rx.l1ght.xyz 获取文件清单。</p>
+              </div>
+            </div>
+            <div class="rx-more" id="rx-more" hidden>
+              <button class="ef-btn small" id="btn-rx-more" type="button">加载更多文件</button>
+            </div>
+          </div>
+        </section>
 
-</div>
-
-<dialog id="dlg-bridge">
-  <div class="dlg-h">连接本机 NeoProbe（本机 UDP 挤服）</div>
-  <div class="dlg-b">
-    <p>浏览器本身不能发 UDP 包。在本机启动 NeoProbe 并允许本页域名跨域访问后，此网页即可直接接管本机做 <b>15s 实时 A2S、真实本机延迟、自动挤服</b>：</p>
-    <div class="cmd-box">
-      <code id="bridge-cmd">NeoProbe.exe --serve --cors-origin https://huyuchengnb-rgb.github.io</code>
-      <button class="btn-ghost btn-sm" id="btn-copy-bridge-cmd" type="button">复制</button>
-    </div>
-    <p style="margin-top:12px">本机 / 自建 NeoProbe 服务地址（默认 <code>http://127.0.0.1:8777</code>，留空关闭桥接）：</p>
-    <input id="bridge-url-input" type="url" placeholder="http://127.0.0.1:8777">
-  </div>
-  <div class="dlg-f">
-    <button class="btn-ghost" id="dlg-bridge-off" type="button">断开桥接</button>
-    <button class="btn-ghost" id="dlg-bridge-cancel" type="button">取消</button>
-    <button class="btn-primary" id="dlg-bridge-connect" type="button">连接并同步</button>
-  </div>
-</dialog>
-
-<dialog id="dlg-rounds">
-  <div class="dlg-h">配置回合接口地址</div>
-  <div class="dlg-b">
-    <p>默认每 10 秒直连社区 <code>status.php</code>（带 CORS 允许浏览器跨域直读）。若你架设了自己的 <code>rounds.php</code> 并开启了 CORS，可在此替换；留空恢复默认。</p>
-    <input id="rounds-url-input" type="url" placeholder="https://neomio.nigigasaki.live/status.php">
-  </div>
-  <div class="dlg-f">
-    <button class="btn-ghost" id="dlg-rounds-reset" type="button">恢复默认</button>
-    <button class="btn-ghost" id="dlg-rounds-cancel" type="button">取消</button>
-    <button class="btn-primary" id="dlg-rounds-save" type="button">保存并刷新</button>
-  </div>
-</dialog>
-
-<dialog id="dlg-about">
-  <div class="dlg-h">关于 NeoProbe 网页版</div>
-  <div class="dlg-b">
-    <p><b>数据来源</b></p>
-    <p>1. <b>回合阶段 / 剩余局数 / 倒计时</b>：浏览器每 10 秒直接请求 <code>status.php</code>，按 <code>server_time - updated_at</code> 补偿后本地每秒走秒。目前仅收录 202.189.21.228 上的 3 台测试服与兑换服；6 台 mio 正式服未上报，显示「未上报」。</p>
-    <p>2. <b>服务器在线 / 人数 / 地图 / 玩家 / 规则</b>：由 GitHub Actions 定时运行 A2S UDP 查询并发布到静态 <code>data/state.json</code>（约每 5–15 分钟更新一轮）。</p>
-    <p>3. <b>一键进服</b>：调用 <code>steam://connect/ip:port</code> 拉起本机 Steam 连接 Garry's Mod。</p>
-    <p><b>桌面版独有功能</b>：本机实时 15s UDP A2S、本机真实 RTT、满员自动挤服、本机 Steam VIP 读取。可在仓库运行 <code>python -m neoprobe --serve</code> 或下载 <code>NeoProbe.exe</code>。</p>
-  </div>
-  <div class="dlg-f">
-    <button class="btn-primary" id="dlg-about-ok" type="button">知道了</button>
-  </div>
-</dialog>
-
-<div id="toast"></div>
-
-<script src="./assets/round-info.js?v=2"></script>
-<script>
-const DEFAULT_ROUNDS_API = "https://neomio.nigigasaki.live/status.php";
-const DEFAULT_BRIDGE_URL = "http://127.0.0.1:8777";
-const ROUNDS_URL_KEY = "neoprobe.pages.roundsUrl";
-const BRIDGE_URL_KEY = "neoprobe.pages.bridgeUrl";
-const FILTER_KEY = "neoprobe.pages.filter";
-
-const PHASE_MAP = {
-  idle: "空闲",
-  waiting: "等待玩家",
-  preparing: "准备阶段",
-  round: "回合中",
-  postround: "回合结束",
-  warhead_starting: "核弹启动中",
-  warhead: "核弹倒计时",
-  offline: "离线",
-  "": "-",
-};
-
-const $ = (id) => document.getElementById(id);
-
-const state = {
-  snapshot: null,
-  servers: [],
-  liveRounds: new Map(),      // key -> normalized round status from live browser fetch
-  liveRoundsMeta: null,
-  roundsUrl: localStorage.getItem(ROUNDS_URL_KEY) || DEFAULT_ROUNDS_API,
-  roundsAuto: true,
-  backoffSec: 0,
-  nextRoundsAt: 0,
-  bridgeUrl: localStorage.getItem(BRIDGE_URL_KEY) || "",
-  bridgeOk: false,
-  bridgeError: "",
-  bridgeRev: null,
-  queue: null,                // active / finished queue state (bridge or web mode)
-  sortKey: "players",
-  sortDir: -1,
-  openKey: null,
-  ruleFilter: "",
-};
-
-function esc(s) {
-  return String(s ?? "").replace(/[&<>"']/g, (c) => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
-  }[c]));
-}
-
-let toastTimer;
-function toast(msg) {
-  const el = $("toast");
-  el.textContent = msg;
-  el.classList.add("on");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove("on"), 2600);
-}
-
-function fmtSec(sec) {
-  if (sec == null || !isFinite(sec) || sec < 0) return "—";
-  sec = Math.round(sec);
-  const h = Math.floor(sec / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  const s = sec % 60;
-  const mm = String(m).padStart(2, "0");
-  const ss = String(s).padStart(2, "0");
-  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
-}
-
-function fmtDur(sec) {
-  sec = Math.max(0, Math.round(sec || 0));
-  const h = Math.floor(sec / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  const s = sec % 60;
-  if (h) return `${h}h${String(m).padStart(2, "0")}m`;
-  if (m) return `${m}m${String(s).padStart(2, "0")}s`;
-  return `${s}s`;
-}
-
-function fmtAgo(unixSec) {
-  if (!unixSec) return "未知";
-  const diff = Math.max(0, Math.round(Date.now() / 1000 - unixSec));
-  if (diff < 15) return "刚刚";
-  if (diff < 60) return `${diff} 秒前`;
-  if (diff < 3600) return `${Math.floor(diff / 60)} 分钟前`;
-  if (diff < 86400) return `${(diff / 3600).toFixed(1)} 小时前`;
-  return `${Math.floor(diff / 86400)} 天前`;
-}
-
-function latClass(rtt) {
-  if (rtt == null) return "";
-  if (rtt < 60) return "good";
-  if (rtt < 150) return "mid";
-  return "bad";
-}
-
-function gamemode(s) {
-  const i = s.info || {};
-  for (const key of ["gmod_gamemode", "gamemode", "gm", "game_mode", "mode"]) {
-    const value = s.rules?.[key];
-    if (typeof value === "string" && value.trim()) return value.trim();
-  }
-  const tags = (i.tags || "").split(/\s+/);
-  for (const t of tags) {
-    const m = /^(gm|gamemode):(.+)$/i.exec(t);
-    if (m) return m[2];
-  }
-  return i.folder || i.game || "—";
-}
-
-function normPhase(raw) {
-  const t = String(raw || "").trim();
-  if (!t) return "-";
-  return PHASE_MAP[t.toLowerCase()] || t;
-}
-
-function parseRoundsPayload(data) {
-  const now = Date.now() / 1000;
-  if (!data || typeof data !== "object") return { ok: false, error: "响应结构异常" };
-  if (data.error) {
-    return { ok: false, error: String(data.error), retry_after: Number(data.retry_after || 0) || 0 };
-  }
-  if (!Array.isArray(data.servers)) return { ok: false, error: "缺少 servers 字段" };
-
-  const serverTime = parseInt(data.server_time || 0, 10) || 0;
-  const ttl = Math.max(0, parseInt(data.server_status_ttl, 10)) || 90;
-  const map = new Map();
-  for (const item of data.servers) {
-    if (!item || typeof item !== "object") continue;
-    const ip = String(item.ip || "").trim();
-    const port = parseInt(item.port || 0, 10);
-    if (!ip || !port || port <= 0) continue;
-
-    const updatedAt = parseInt(item.updated_at || 0, 10) || 0;
-    const rawRl = item.rounds_left == null ? -1 : parseInt(item.rounds_left, 10);
-    let tl = item.round_time_left == null ? -1 : parseInt(item.round_time_left, 10);
-
-    if (Number.isFinite(tl) && tl >= 0 && updatedAt > 0 && serverTime > 0) {
-      const delta = serverTime - updatedAt;
-      if (delta > 0 && delta < 300) tl = Math.max(0, tl - delta);
-    }
-
-    const phase = normPhase(item.round_phase);
-    const roundsLeft = Number.isFinite(rawRl) && rawRl >= 0 ? rawRl : null;
-    const timeLeft = Number.isFinite(tl) && tl >= 0 ? tl : null;
-    const timer = timeLeft == null ? "none" : (timeLeft === 0 && phase === "回合中" ? "expired" : "countdown");
-    const key = `${ip}:${port}`.toLowerCase();
-
-    map.set(key, {
-      phase,
-      rounds_left: roundsLeft,
-      time_left: timeLeft,
-      timer,
-      synced_at: now,
-      updated_at: updatedAt,
-      stale: updatedAt > 0 && (now - updatedAt) > 120,
-      server_name: String(item.server_name || "").trim(),
-      ...parseRoundInfo(item, serverTime, ttl, now),
-      live: true,
-    });
-  }
-  return { ok: true, map, fetched_at: now, count: map.size };
-}
-
-function roundFor(s) {
-  const key = String(s.address || "").toLowerCase();
-  const live = state.liveRounds.get(key);
-  const fallback = s.rounds;
-  if (!live) return fallback || null;
-  return fallback && fallback.updated_at > live.updated_at ? fallback : live;
-}
-
-function roundCell(s) {
-  const r = roundFor(s);
-  if (!r) {
-    return `<td class="col-round"><span class="compact-label">回合 / 剩余</span><div class="round-cell">
-      <div><span class="round-time muted">—</span></div>
-      <div class="round-meta">暂无回合数据</div>
-    </div></td>`;
-  }
-
-  const cd = r.timer === "expired"
-    ? `<span class="round-time expired" title="接口仍报“回合中”，但倒计时已归零：回合还在打，只是不知道还剩多久">计时归零</span>`
-    : r.time_left != null
-    ? `<span class="round-time" data-cd="${r.time_left}" data-ts="${r.synced_at}">${fmtSec(r.time_left)}</span>`
-    : `<span class="round-time muted">—</span>`;
-  const rounds = r.rounds_left != null ? `剩 ${r.rounds_left} 局` : "";
-  const stale = r.stale ? ` <span class="muted" title="数据超过 2 分钟未更新">·</span>` : "";
-  return `<td class="col-round"><span class="compact-label">回合 / 剩余</span><div class="round-cell">
-    <div>${cd}</div>
-    <div class="round-meta">${r.phase && r.phase !== "-" ? `<span class="pill-phase">${esc(r.phase)}</span>` : ""}${rounds}${stale}</div>
-  </div></td>`;
-}
-
-function sortVal(s, key) {
-  const i = s.info || {};
-  const r = roundFor(s);
-  switch (key) {
-    case "name": return (i.name || s.label || s.address).toLowerCase();
-    case "map": return (i.map || "").toLowerCase();
-    case "rounds": return r && r.rounds_left != null ? r.rounds_left : -1;
-    case "players": return i.players ?? -1;
-    case "rtt": return s.rtt_ms ?? 9e9;
-    case "mode": return gamemode(s).toLowerCase();
-    case "address": return s.address.toLowerCase();
-    default: return 0;
-  }
-}
-
-function visibleServers() {
-  const f = $("filter").value.trim().toLowerCase();
-  let list = state.servers.slice();
-  if (f) {
-    list = list.filter((s) => {
-      const i = s.info || {};
-      const round = roundFor(s);
-      const mode = round?.details_expires_at > Date.now() / 1000 ? roundModeText(round) : "";
-      return [s.address, s.label, i.name, i.map, gamemode(s), mode].join(" ").toLowerCase().includes(f);
-    });
-  }
-  const k = state.sortKey, d = state.sortDir;
-  list.sort((a, b) => {
-    const va = sortVal(a, k), vb = sortVal(b, k);
-    if (va < vb) return -1 * d;
-    if (va > vb) return 1 * d;
-    return a.address.localeCompare(b.address);
-  });
-  return list;
-}
-
-function rowHtml(s) {
-  const i = s.info || {};
-  const key = s.address;
-  const online = s.state === "ok";
-  const players = i.players ?? 0;
-  const max = i.max_players ?? 0;
-  const pct = max > 0 ? Math.min(100, Math.round(players / max * 100)) : 0;
-  const rtt = s.rtt_ms;
-  const title = i.name || s.label || s.address;
-  const mode = gamemode(s);
-  const round = roundFor(s);
-  const expanded = state.openKey === key;
-  const statusPill = online
-    ? `<span class="pill pill-ok">在线</span>`
-    : `<span class="pill pill-bad" title="${esc(s.error || "")}">探测未响应</span>`;
-  const fullHint = online && max > 0 && players >= max
-    ? ` <span class="pill pill-wait">满员</span>`
-    : "";
-
-  return `<tr class="row ${online ? "" : "offline"} ${expanded ? "open" : ""}" data-key="${esc(key)}">
-    <td class="col-name">
-      <div class="name" title="${esc(title)}">${esc(title)}</div>
-      <div class="name-addr">${esc(s.address)}</div>
-      <div class="srv-status">${statusPill}${fullHint}${online && i.vac === 1 ? ' <span class="pill pill-mode">VAC</span>' : ""}</div>
-    </td>
-    <td class="col-map"><span class="compact-label">地图</span><span class="map">${esc(i.map || "—")}</span></td>
-    ${roundCell(s)}
-    <td class="col-players">
-      <span class="compact-label">人数</span>
-      <div class="bar-wrap">
-        <span class="num">${online ? `${players}<span class="muted">/${max}</span>` : "—"}</span>
-        <span class="meter"><i style="width:${pct}%"></i></span>
+        <div class="ef-notice rx-readme" id="rx-readme" data-flag="目录说明" hidden></div>
       </div>
-    </td>
-    <td class="col-lat"><span class="compact-label">${state.bridgeOk ? "本机延迟" : "节点延迟"}</span>
-      <span class="lat ${latClass(rtt)}">${rtt != null ? Math.round(rtt) + " ms" : "—"}</span></td>
-    <td class="col-mode"><span class="compact-label">游戏 / 回合模式</span>
-      <span class="pill pill-mode">${esc(mode)}</span>
-      <div class="round-meta" title="回合模式">${roundModeHtml(round)}</div></td>
-    <td class="col-events"><span class="compact-label">战局事件</span>${roundEventsHtml(round)}</td>
-    <td class="addr col-addr">${esc(s.address)}</td>
-    <td class="actions"><div class="server-actions">
-      ${joinButton(s, online, players, max)}
-      <button class="btn-ghost btn-sm" type="button" data-act="details" data-key="${esc(key)}" aria-expanded="${expanded}">${expanded ? "收起" : "详情"}</button>
-      <button class="btn-ghost btn-sm" type="button" data-act="copy" data-key="${esc(key)}" title="复制服务器地址">复制</button>
-    </div></td>
-  </tr>`;
-}
 
-function joinButton(s, online, players, max) {
-  const key = s.address;
-  const q = state.queue;
-  if (q && q.active && q.address === key) {
-    if (q.status === "launching") return `<button class="btn-ghost btn-sm" disabled>正在连接</button>`;
-    const elapsed = q.started_at ? (Date.now() / 1000 - q.started_at) : (q.elapsed || 0);
-    return `<button class="btn-ghost btn-sm btn-queued" type="button" data-act="queue-stop" data-key="${esc(key)}"
-      title="正在挤服，点击取消">排队 ${fmtSec(elapsed)}</button>`;
-  }
-  if (online && max > 0 && players >= max) {
-    const hint = state.bridgeOk
-      ? "服务器已满：通过本机 NeoProbe 实时 UDP 挤服"
-      : "服务器已满：开启挤服监视，出现空位时响铃并拉起 Steam 进服";
-    return `<button class="btn-queue btn-sm" type="button" data-act="queue" data-key="${esc(key)}" title="${hint}">挤服</button>`;
-  }
-  return `<a class="btn-ghost btn-sm" href="steam://connect/${esc(key)}" data-act="join" data-key="${esc(key)}" title="通过 Steam 协议直连该服务器">进服</a>`;
-}
+      <div class="rx-embed-wrap" id="rx-embed" hidden>
+        <iframe id="rx-frame" title="RX 美化资源站（原站视图）" loading="lazy"></iframe>
+      </div>
+    </section>
+  </main>
 
-function detailHtml(s) {
-  const i = s.info || {};
-  const players = Array.isArray(s.players) ? s.players : [];
-  const rules = s.rules && typeof s.rules === "object" ? s.rules : {};
-  const rf = state.ruleFilter.trim().toLowerCase();
+  <!-- ==================== 对话框 ==================== -->
+  <dialog id="dlg-bridge" class="ef-dialog">
+    <div class="ef-panel cut-br">
+      <span class="ef-eyebrow slash">LOCAL BRIDGE</span>
+      <h2>连接本机 NeoProbe（3 秒实时 UDP 挤服）</h2>
+      <p>浏览器本身无法直发 UDP 数据包。在本机带跨域白名单启动 NeoProbe 后，网页即可实时读取本机 A2S 延迟并驱动本机 3 秒挤服：</p>
+      <div class="cmd-box">
+        <code id="bridge-cmd">NeoProbe.exe --serve --cors-origin https://huyuchengnb-rgb.github.io</code>
+        <button class="ef-btn small" id="btn-copy-bridge-cmd" type="button">复制</button>
+      </div>
+      <form class="ef-form" onsubmit="return false">
+        <label class="field">
+          <span>本机 / 自建 NeoProbe 服务地址</span>
+          <input id="bridge-url-input" type="url" placeholder="http://127.0.0.1:8777" />
+          <small>默认 http://127.0.0.1:8777，留空或点“断开桥接”将切回网页快照。</small>
+        </label>
+        <div class="ef-actions" style="margin-top:1rem">
+          <button class="ef-btn small danger" id="dlg-bridge-off" type="button">断开桥接</button>
+          <button class="ef-btn small" id="dlg-bridge-cancel" type="button" data-close>取消</button>
+          <button class="ef-btn small go" id="dlg-bridge-connect" type="submit">连接并同步</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
 
-  const pHead = `<div class="phead"><div class="r">#</div><div>玩家</div><div class="r">分数</div><div class="r">时长</div></div>`;
-  const pRows = players.length
-    ? players.map((p) => `<div class="prow">
-        <div class="idx">${p.index}</div>
-        <div class="pname" title="${esc(p.name)}">${esc(p.name || "(无名)")}</div>
-        <div class="pscore">${p.score}</div>
-        <div class="ptime">${fmtDur(p.duration)}</div>
-      </div>`).join("")
-    : `<div class="prow" style="grid-template-columns:1fr"><div class="pname muted">${
-        s.players_error ? esc(s.players_error) : "没有玩家或快照未取到玩家列表"}</div></div>`;
+  <dialog id="dlg-rounds" class="ef-dialog">
+    <div class="ef-panel cut-br">
+      <span class="ef-eyebrow slash">ROUNDS API</span>
+      <h2>配置回合接口地址</h2>
+      <p>默认每 10 秒直连社区 <code>status.php</code>。如果你部署了自己的 <code>rounds.php</code> 并允许跨域，可在此填写地址；留空将恢复默认。</p>
+      <form class="ef-form" onsubmit="return false">
+        <label class="field">
+          <span>接口地址</span>
+          <input id="rounds-url-input" type="url" placeholder="https://neomio.nigigasaki.live/status.php" />
+        </label>
+        <div class="ef-actions" style="margin-top:1rem">
+          <button class="ef-btn small danger" id="dlg-rounds-reset" type="button">恢复默认</button>
+          <button class="ef-btn small" id="dlg-rounds-cancel" type="button" data-close>取消</button>
+          <button class="ef-btn small go" id="dlg-rounds-save" type="submit">保存并刷新</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
 
-  const allRuleKeys = Object.keys(rules).sort();
-  const ruleKeys = rf ? allRuleKeys.filter((k) => k.toLowerCase().includes(rf) || String(rules[k]).toLowerCase().includes(rf)) : allRuleKeys;
-  const rHead = `<div class="rhead"><div>规则名</div><div>值</div></div>`;
-  const rRows = ruleKeys.length
-    ? ruleKeys.map((k) => `<div class="rrow"><div class="rk" title="${esc(k)}">${esc(k)}</div><div class="rv">${esc(rules[k])}</div></div>`).join("")
-    : `<div class="rrow" style="grid-template-columns:1fr"><div class="rv muted">${
-        allRuleKeys.length ? "没有匹配的规则" : (s.rules_error ? esc(s.rules_error) : "快照未取到规则")}</div></div>`;
+  <dialog id="dlg-about" class="ef-dialog">
+    <div class="ef-panel cut-br">
+      <span class="ef-eyebrow slash">ABOUT</span>
+      <h2>关于 NeoProbe 在线网页版</h2>
+      <ul class="about-list">
+        <li><b>回合阶段与倒计时</b>：浏览器每 10 秒直连 <code>status.php</code>，按时间差补偿后在本地按秒递减；未上报的服务器如实显示暂无回合数据。</li>
+        <li><b>服务器在线 / 玩家 / 规则</b>：由 GitHub Actions 定时运行 A2S UDP 查询并发布到 <code>data/state.json</code>（约每 5–15 分钟更新）。</li>
+        <li><b>一键进服与挤服</b>：通过 <code>steam://connect/ip:port</code> 拉起本机 Steam；满员服务器支持纯网页守候或连接本机桥接实现 3 秒 UDP 抢位。</li>
+        <li><b>Windows 独立桌面版</b>：免安装单文件 <code>NeoProbe.exe</code> 提供原生桌面窗口、真实本机 RTT、3 秒 UDP 挤服、本机 Steam VIP 查询及离线 GOC BGM。</li>
+      </ul>
+      <div class="ef-actions">
+        <a class="ef-btn small" href="https://github.com/huyuchengnb-rgb/neoprobe/releases/latest" target="_blank" rel="noopener">前往下载桌面版</a>
+        <button class="ef-btn small go" id="dlg-about-ok" type="button" data-close>知道了</button>
+      </div>
+    </div>
+  </dialog>
 
-  const kv = [
-    ["地图", i.map], ["版本", i.version],
-    ["AppID", i.app_id], ["机器人", i.bots],
-    ["可见性", i.visibility === 1 ? "私有" : (i.visibility === 0 ? "公开" : null)],
-    ["标签", i.tags],
-    ["快照采集", s.checked_at ? new Date(s.checked_at * 1000).toLocaleTimeString("zh-CN", { hour12: false }) : "—"],
-    ["进服命令", `connect ${s.address}`],
-  ].filter(([, v]) => v !== undefined && v !== null && v !== "");
+  <script src="./assets/round-info.js?v=2"></script>
+  <script type="module">
+    import { wireTheme, wireDialogs, closeDialog, toast as efToast, flashDone } from "./assets/fx.js";
 
-  const r = roundFor(s);
-  const hasRound = r && (r.rounds_left != null || r.time_left != null || (r.phase && r.phase !== "-"));
-  let roundBlock;
-  if (hasRound) {
-    const upd = r.updated_at ? new Date(r.updated_at * 1000).toLocaleTimeString("zh-CN", { hour12: false }) : "—";
-    const cdHtml = r.timer === "expired"
-      ? `<b class="big expired">计时归零</b>`
-      : r.time_left != null
-      ? `<b class="big" data-cd="${r.time_left}" data-ts="${r.synced_at}">${fmtSec(r.time_left)}</b>`
-      : `<b class="big muted">—</b>`;
-    const PHASE_NOTE = {
-      "回合中": r.timer === "expired"
-        ? "倒计时已提前归零，但回合仍在进行（实测可持续数分钟）。结束后进入 30 秒“回合结束”。"
-        : "倒计时从单局时长（br_time_round）往下走；可能因一方获胜提前结束。",
-      "回合结束": "结算阶段，倒计时约 30 秒（br_time_postround），之后进入准备阶段。",
-      "准备阶段": "下一局即将开始；剩余局数在这个阶段减 1。",
+    const DEFAULT_ROUNDS_API = "https://neomio.nigigasaki.live/status.php";
+    const DEFAULT_BRIDGE_URL = "http://127.0.0.1:8777";
+    const ROUNDS_URL_KEY = "neoprobe.pages.roundsUrl";
+    const BRIDGE_URL_KEY = "neoprobe.pages.bridgeUrl";
+    const FILTER_KEY = "neoprobe.pages.filter";
+
+    const PHASE_MAP = {
+      idle: "空闲",
+      waiting: "等待玩家",
+      preparing: "准备阶段",
+      round: "回合中",
+      postround: "回合结束",
+      warhead_starting: "核弹启动中",
+      warhead: "核弹倒计时",
+      offline: "离线",
+      "": "-",
     };
-    const note = PHASE_NOTE[r.phase];
-    const srcText = r.live ? "浏览器直连 status.php" : state.bridgeOk ? "本机桥接" : "站点快照";
-    roundBlock = `<div class="round-box">
-      <div><span>回合阶段</span><b>${esc(r.phase || "—")}</b></div>
-      <div><span>剩余时间</span>${cdHtml}</div>
-      <div><span>剩余局数</span><b>${r.rounds_left != null ? r.rounds_left + " 局" : "—"}</b></div>
-      <div><span>数据时间</span><b>${upd}${r.stale ? " （偏旧）" : ""}</b></div>
-      <div style="grid-column:1/-1"><span>说明</span>
-        <b class="muted" style="font-family:inherit;font-size:12px;font-weight:400">${note ? note + " " : ""}来源：${srcText}。</b></div>
-    </div>`;
-  } else {
-    const RMAP = [
-      ["br_time_round", "单局时长", "s"], ["ttt_roundtime_minutes", "单局时长", "m"],
-      ["br_time_preparing", "准备阶段", "s"], ["ttt_preptime_seconds", "准备阶段", "s"],
-      ["br_time_postround", "回合结束", "s"], ["ttt_posttime_seconds", "回合结束", "s"],
-      ["ttt_round_limit", "总局数上限", ""], ["br_roundrestart", "回合重启", ""],
-    ];
-    const extra = [];
-    const seenLabel = new Set();
-    for (const [k, label, unit] of RMAP) {
-      if (seenLabel.has(label)) continue;
-      const v = rules[k];
-      if (v === undefined || v === "" || v === "0") continue;
-      seenLabel.add(label);
-      let text = v;
-      const num = parseFloat(v);
-      if (unit === "s" && isFinite(num)) text = fmtSec(num) + "（" + v + "s）";
-      else if (unit === "m" && isFinite(num)) text = num + " 分钟";
-      extra.push(`<div><span>${label}</span><b>${esc(text)}</b></div>`);
-    }
-    roundBlock = `<div class="round-box">
-      ${extra.slice(0, 4).join("") || `<div><span>回合数据</span><b class="muted">未上报</b></div>`}
-      <div style="grid-column:1/-1"><span>说明</span>
-        <b class="muted" style="font-family:inherit;font-size:12px;font-weight:400">当前接口未提供回合进度。${extra.length ? "上方为服务器 A2S_RULES 的回合配置。" : ""}</b></div>
-    </div>`;
-  }
 
-  return `<tr class="detail"><td colspan="9">
-    <div class="detail-inner">
-      <div>
-        <div class="dsec" style="margin-bottom:14px">
-          <h4>对局状态</h4>
-          ${roundBlock}
-          ${roundDetailsHtml(gamemode(s), r)}
-        </div>
-        <div class="dsec">
-          <h4>玩家列表 <span class="cnt">${players.length}</span></h4>
-          <div class="players">${pHead}${pRows}</div>
-        </div>
-      </div>
-      <div>
-        <div class="dsec">
-          <h4>服务器规则 <span class="cnt">${ruleKeys.length}/${allRuleKeys.length}</span>
-            <input class="rule-filter" type="text" placeholder="过滤规则…" value="${esc(state.ruleFilter)}" data-role="rule-filter">
-          </h4>
-          <div class="rules">${rHead}${rRows}</div>
-          <div class="kv">${kv.map(([k, v]) => `<div><span>${esc(k)}</span><b>${esc(v)}</b></div>`).join("")}</div>
-          <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
-            <a class="btn-primary btn-sm btn-link" href="steam://connect/${esc(s.address)}">Steam 直连进服</a>
-            <button class="btn-ghost btn-sm" type="button" data-act="copy-cmd" data-key="${esc(s.address)}">复制 connect 命令</button>
+    const $ = (id) => document.getElementById(id);
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+      }[c]));
+    }
+    // round-info.js runs as a classic script and calls global esc()
+    window.esc = esc;
+
+    const state = {
+      snapshot: null,
+      servers: [],
+      liveRounds: new Map(),
+      liveRoundsMeta: null,
+      roundsUrl: localStorage.getItem(ROUNDS_URL_KEY) || DEFAULT_ROUNDS_API,
+      roundsAuto: true,
+      backoffSec: 0,
+      nextRoundsAt: 0,
+      bridgeUrl: localStorage.getItem(BRIDGE_URL_KEY) || "",
+      bridgeOk: false,
+      bridgeError: "",
+      bridgeRev: null,
+      bridgeDetails: new Map(),
+      queue: null,
+      quickFilter: "all",
+      sortKey: "players",
+      sortDir: -1,
+      openKey: null,
+      ruleFilter: "",
+    };
+
+    function toast(msg) {
+      document.querySelectorAll(".ef-toast").forEach((el) => el.remove());
+      efToast(String(msg || ""), 2400);
+    }
+
+    function fmtSec(sec) {
+      if (sec == null || !isFinite(sec) || sec < 0) return "—";
+      sec = Math.round(sec);
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      const mm = String(m).padStart(2, "0");
+      const ss = String(s).padStart(2, "0");
+      return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+    }
+
+    function fmtDur(sec) {
+      sec = Math.max(0, Math.round(sec || 0));
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      if (h) return `${h}h${String(m).padStart(2, "0")}m`;
+      if (m) return `${m}m${String(s).padStart(2, "0")}s`;
+      return `${s}s`;
+    }
+
+    function fmtAgo(unixSec) {
+      if (!unixSec) return "未知";
+      const diff = Math.max(0, Math.round(Date.now() / 1000 - unixSec));
+      if (diff < 15) return "刚刚";
+      if (diff < 60) return `${diff} 秒前`;
+      if (diff < 3600) return `${Math.floor(diff / 60)} 分钟前`;
+      if (diff < 86400) return `${(diff / 3600).toFixed(1)} 小时前`;
+      return `${Math.floor(diff / 86400)} 天前`;
+    }
+
+    function shortLabel(_s, idx) {
+      return String(idx + 1).padStart(2, "0");
+    }
+
+    function gamemode(s) {
+      const i = s.info || {};
+      for (const key of ["gmod_gamemode", "gamemode", "gm", "game_mode", "mode"]) {
+        const value = s.rules?.[key];
+        if (typeof value === "string" && value.trim()) return value.trim();
+      }
+      const tags = (i.tags || "").split(/\s+/);
+      for (const t of tags) {
+        const m = /^(gm|gamemode):(.+)$/i.exec(t);
+        if (m) return m[2];
+      }
+      return i.folder || i.game || "—";
+    }
+
+    function normPhase(raw) {
+      const t = String(raw || "").trim();
+      if (!t) return "-";
+      return PHASE_MAP[t.toLowerCase()] || t;
+    }
+
+    function parseRoundsPayload(data) {
+      const now = Date.now() / 1000;
+      if (!data || typeof data !== "object") return { ok: false, error: "响应结构异常" };
+      if (data.error) {
+        return { ok: false, error: String(data.error), retry_after: Number(data.retry_after || 0) || 0 };
+      }
+      if (!Array.isArray(data.servers)) return { ok: false, error: "缺少 servers 字段" };
+
+      const serverTime = parseInt(data.server_time || 0, 10) || 0;
+      const ttl = Math.max(0, parseInt(data.server_status_ttl, 10)) || 90;
+      const map = new Map();
+      for (const item of data.servers) {
+        if (!item || typeof item !== "object") continue;
+        const ip = String(item.ip || "").trim();
+        const port = parseInt(item.port || 0, 10);
+        if (!ip || !port || port <= 0) continue;
+
+        const updatedAt = parseInt(item.updated_at || 0, 10) || 0;
+        const rawRl = item.rounds_left == null ? -1 : parseInt(item.rounds_left, 10);
+        let tl = item.round_time_left == null ? -1 : parseInt(item.round_time_left, 10);
+
+        if (Number.isFinite(tl) && tl >= 0 && updatedAt > 0 && serverTime > 0) {
+          const delta = serverTime - updatedAt;
+          if (delta > 0 && delta < 300) tl = Math.max(0, tl - delta);
+        }
+
+        const phase = normPhase(item.round_phase);
+        const roundsLeft = Number.isFinite(rawRl) && rawRl >= 0 ? rawRl : null;
+        const timeLeft = Number.isFinite(tl) && tl >= 0 ? tl : null;
+        const timer = timeLeft == null ? "none" : (timeLeft === 0 && phase === "回合中" ? "expired" : "countdown");
+        const key = `${ip}:${port}`.toLowerCase();
+
+        map.set(key, {
+          phase,
+          rounds_left: roundsLeft,
+          time_left: timeLeft,
+          timer,
+          synced_at: now,
+          updated_at: updatedAt,
+          stale: updatedAt > 0 && (now - updatedAt) > 120,
+          server_name: String(item.server_name || "").trim(),
+          ...window.parseRoundInfo(item, serverTime, ttl, now),
+          live: true,
+        });
+      }
+      return { ok: true, map, fetched_at: now, count: map.size };
+    }
+
+    function roundFor(s) {
+      const key = String(s.address || "").toLowerCase();
+      const live = state.liveRounds.get(key);
+      const fallback = s.rounds;
+      if (!live) return fallback || null;
+      return fallback && fallback.updated_at > live.updated_at ? fallback : live;
+    }
+
+    function hasActiveRound(s) {
+      const r = roundFor(s);
+      return !!(r && (r.rounds_left != null || r.time_left != null || (r.phase && r.phase !== "-" && r.phase !== "空闲")));
+    }
+
+    function isServerFull(s) {
+      const i = s.info || {};
+      return s.state === "ok" && (i.max_players || 0) > 0 && (i.players || 0) >= i.max_players;
+    }
+
+    function roundCell(s) {
+      const r = roundFor(s);
+      if (!r) {
+        return `<td class="col-round"><span class="compact-label">回合 / 剩余</span><div class="round-cell">
+          <div><span class="round-time muted">—</span></div>
+          <div class="round-meta">暂无回合数据</div>
+        </div></td>`;
+      }
+
+      const cd = r.timer === "expired"
+        ? `<span class="round-time expired" title="接口仍报“回合中”，但倒计时已归零">计时归零</span>`
+        : r.time_left != null
+        ? `<span class="round-time" data-cd="${r.time_left}" data-ts="${r.synced_at}">${fmtSec(r.time_left)}</span>`
+        : `<span class="round-time muted">—</span>`;
+      const rounds = r.rounds_left != null ? `剩 ${r.rounds_left} 局` : "";
+      const stale = r.stale ? `<span class="ef-state is-draft" title="数据超过 2 分钟未更新">偏旧</span>` : "";
+      return `<td class="col-round"><span class="compact-label">回合 / 剩余</span><div class="round-cell">
+        <div>${cd}</div>
+        <div class="round-meta">${r.phase && r.phase !== "-" ? `<span class="ef-state">${esc(r.phase)}</span>` : ""}<span>${rounds}</span>${stale}</div>
+      </div></td>`;
+    }
+
+    function sortVal(s, key) {
+      const i = s.info || {};
+      const r = roundFor(s);
+      switch (key) {
+        case "name": return (i.name || s.label || s.address).toLowerCase();
+        case "map": return (i.map || "").toLowerCase();
+        case "rounds": return r && r.rounds_left != null ? r.rounds_left : -1;
+        case "players": return i.players ?? -1;
+        case "rtt": return s.rtt_ms ?? 9e9;
+        case "mode": return gamemode(s).toLowerCase();
+        case "address": return s.address.toLowerCase();
+        default: return 0;
+      }
+    }
+
+    function visibleServers() {
+      const f = $("filter").value.trim().toLowerCase();
+      let list = state.servers.slice();
+      if (state.quickFilter === "open") {
+        list = list.filter((s) => s.state === "ok" && !isServerFull(s));
+      } else if (state.quickFilter === "full") {
+        list = list.filter((s) => isServerFull(s));
+      } else if (state.quickFilter === "rounds") {
+        list = list.filter((s) => hasActiveRound(s));
+      }
+      if (f) {
+        list = list.filter((s) => {
+          const i = s.info || {};
+          const round = roundFor(s);
+          const mode = round?.details_expires_at > Date.now() / 1000 ? window.roundModeText(round) : "";
+          return [s.address, s.label, i.name, i.map, gamemode(s), mode].join(" ").toLowerCase().includes(f);
+        });
+      }
+      const k = state.sortKey, d = state.sortDir;
+      list.sort((a, b) => {
+        const va = sortVal(a, k), vb = sortVal(b, k);
+        if (va < vb) return -1 * d;
+        if (va > vb) return 1 * d;
+        return a.address.localeCompare(b.address);
+      });
+      return list;
+    }
+
+    function joinButton(s, online, players, max) {
+      const key = s.address;
+      const q = state.queue;
+      if (q && q.active && q.address === key) {
+        if (q.status === "launching") return `<button class="ef-btn small" aria-busy="true" disabled>连接中</button>`;
+        const elapsed = q.started_at ? (Date.now() / 1000 - q.started_at) : (q.elapsed || 0);
+        return `<button class="ef-btn small btn-queued" type="button" data-act="queue-stop" data-key="${esc(key)}" title="正在挤服，点击取消">排队 ${fmtSec(elapsed)}</button>`;
+      }
+      if (online && max > 0 && players >= max) {
+        const hint = state.bridgeOk
+          ? "服务器已满：通过本机 NeoProbe 实时 UDP 挤服"
+          : "服务器已满：开启网页挤服守候，出现空位时响铃并拉起 Steam";
+        return `<button class="ef-btn small btn-queue-act" type="button" data-act="queue" data-key="${esc(key)}" title="${hint}">挤服</button>`;
+      }
+      return `<a class="ef-btn small go" href="steam://connect/${esc(key)}" data-act="join" data-key="${esc(key)}" title="通过 Steam 协议直连该服务器">进服</a>`;
+    }
+
+    function rowHtml(s, idx) {
+      const i = s.info || {};
+      const key = s.address;
+      const online = s.state === "ok";
+      const players = i.players ?? 0;
+      const max = i.max_players ?? 0;
+      const ratio = max > 0 ? Math.min(1, players / max) : 0;
+      const full = isServerFull(s);
+      const rtt = s.rtt_ms;
+      const title = i.name || s.label || s.address;
+      const mode = gamemode(s);
+      const round = roundFor(s);
+      const expanded = state.openKey === key;
+      const no = "No." + String(idx + 1).padStart(2, "0");
+
+      const statusBadge = online
+        ? `<span class="ef-state">在线</span>`
+        : `<span class="ef-state is-draft" title="${esc(s.error || "")}">未响应</span>`;
+      const fullBadge = full ? `<span class="ef-state is-alert">满员</span>` : "";
+      const vacBadge = online && i.vac === 1 ? `<span class="ef-state">VAC</span>` : "";
+
+      const latCls = rtt == null ? "" : (rtt >= 150 ? "is-high" : rtt >= 70 ? "is-mid" : "");
+
+      return `<tr class="row ${online ? "" : "offline"} ${expanded ? "open" : ""}" data-key="${esc(key)}">
+        <td class="col-name">
+          <div class="srv-name-cell">
+            <div class="srv-title-line">
+              <span class="ef-tag${expanded ? " is-current" : ""}">${no}</span>
+              <span class="srv-title" title="${esc(title)}">${esc(title)}</span>
+            </div>
+            <div class="srv-meta-line">
+              ${statusBadge}${fullBadge}${vacBadge}
+              <span class="ef-field srv-addr-inline">${esc(s.address)}</span>
+            </div>
+          </div>
+        </td>
+        <td class="col-map"><span class="compact-label">地图</span><span class="map-code" title="${esc(i.map || "")}">${esc(i.map || "—")}</span></td>
+        ${roundCell(s)}
+        <td class="num col-players">
+          <span class="compact-label">人数</span>
+          <div class="pop-cell">
+            <span class="pop-num">${online ? `${players}<span class="max"> / ${max}</span>` : "—"}</span>
+            <span class="pop-meter${full ? " is-full" : ""}" style="--p:${ratio.toFixed(3)}" aria-hidden="true"></span>
+          </div>
+        </td>
+        <td class="num col-lat">
+          <span class="compact-label">${state.bridgeOk ? "本机延迟" : "节点延迟"}</span>
+          <span class="lat-val ${latCls}">${rtt != null ? Math.round(rtt) + " ms" : "—"}</span>
+        </td>
+        <td class="col-mode">
+          <span class="compact-label">游戏 / 回合模式</span>
+          <div class="mode-cell">
+            <span class="mode-name" title="${esc(mode)}">${esc(mode)}</span>
+            <div class="round-meta" title="回合模式">${window.roundModeHtml(round)}</div>
+          </div>
+        </td>
+        <td class="col-events"><span class="compact-label">战局事件</span>${window.roundEventsHtml(round)}</td>
+        <td class="col-addr"><span class="ef-field">${esc(s.address)}</span></td>
+        <td class="actions">
+          <div class="srv-actions">
+            ${joinButton(s, online, players, max)}
+            <button class="ef-btn small" type="button" data-act="details" data-key="${esc(key)}" aria-expanded="${expanded}">${expanded ? "收起" : "详情"}</button>
+            <button class="ef-btn small" type="button" data-act="copy" data-key="${esc(key)}" title="复制服务器地址">复制</button>
+          </div>
+        </td>
+      </tr>`;
+    }
+
+    function detailHtml(s) {
+      const i = s.info || {};
+      const players = Array.isArray(s.players) ? s.players : [];
+      const rules = s.rules && typeof s.rules === "object" ? s.rules : {};
+      const rf = state.ruleFilter.trim().toLowerCase();
+
+      const pHead = `<div class="phead"><div class="r">#</div><div>玩家</div><div class="r">分数</div><div class="r">时长</div></div>`;
+      const pRows = players.length
+        ? players.map((p) => `<div class="prow">
+            <div class="idx">${p.index}</div>
+            <div class="pname" title="${esc(p.name)}">${esc(p.name || "(无名)")}</div>
+            <div class="pscore">${p.score}</div>
+            <div class="ptime">${fmtDur(p.duration)}</div>
+          </div>`).join("")
+        : `<div class="prow" style="grid-template-columns:1fr"><div class="pname" style="color:var(--ef-ink-2)">${
+            s.players_error ? esc(s.players_error) : "当前没有玩家记录，或本次快照未返回玩家名单。"}</div></div>`;
+
+      const allRuleKeys = Object.keys(rules).sort();
+      const ruleKeys = rf ? allRuleKeys.filter((k) => k.toLowerCase().includes(rf) || String(rules[k]).toLowerCase().includes(rf)) : allRuleKeys;
+      const rHead = `<div class="rhead"><div>规则名</div><div>值</div></div>`;
+      const rRows = ruleKeys.length
+        ? ruleKeys.map((k) => `<div class="rrow"><div class="rk" title="${esc(k)}">${esc(k)}</div><div class="rv">${esc(rules[k])}</div></div>`).join("")
+        : `<div class="rrow" style="grid-template-columns:1fr"><div class="rv" style="color:var(--ef-ink-2)">${
+            allRuleKeys.length ? "没有与关键词匹配的服务器规则。" : (s.rules_error ? esc(s.rules_error) : "本次快照未返回服务器规则。")}</div></div>`;
+
+      const kv = [
+        ["地图", i.map], ["版本", i.version],
+        ["AppID", i.app_id], ["机器人", i.bots],
+        ["可见性", i.visibility === 1 ? "私有" : (i.visibility === 0 ? "公开" : null)],
+        ["标签", i.tags],
+        ["采样时间", s.checked_at ? new Date(s.checked_at * 1000).toLocaleTimeString("zh-CN", { hour12: false }) : "—"],
+        ["进服命令", `connect ${s.address}`],
+      ].filter(([, v]) => v !== undefined && v !== null && v !== "");
+
+      const r = roundFor(s);
+      const hasRound = r && (r.rounds_left != null || r.time_left != null || (r.phase && r.phase !== "-"));
+      let roundBlock;
+      if (hasRound) {
+        const upd = r.updated_at ? new Date(r.updated_at * 1000).toLocaleTimeString("zh-CN", { hour12: false }) : "—";
+        const cdHtml = r.timer === "expired"
+          ? `<b class="big"><span class="round-time expired">计时归零</span></b>`
+          : r.time_left != null
+          ? `<b class="big" data-cd="${r.time_left}" data-ts="${r.synced_at}">${fmtSec(r.time_left)}</b>`
+          : `<b class="big" style="color:var(--ef-ink-2)">—</b>`;
+        const PHASE_NOTE = {
+          "回合中": r.timer === "expired"
+            ? "倒计时已提前归零，但回合仍在进行，结束后进入约 30 秒结算阶段。"
+            : "倒计时按单局时长递减，可能因阵营获胜提前结束。",
+          "回合结束": "结算阶段，约 30 秒后进入下一局准备阶段。",
+          "准备阶段": "下一局即将开始，剩余局数在此阶段减 1。",
+        };
+        const note = PHASE_NOTE[r.phase];
+        const srcText = r.live ? "浏览器直连 status.php" : state.bridgeOk ? "本机桥接" : "站点快照";
+        roundBlock = `<div class="round-box">
+          <div><span>回合阶段</span><b>${esc(r.phase || "—")}</b></div>
+          <div><span>剩余时间</span>${cdHtml}</div>
+          <div><span>剩余局数</span><b>${r.rounds_left != null ? r.rounds_left + " 局" : "—"}</b></div>
+          <div><span>数据时间</span><b>${upd}${r.stale ? "（偏旧）" : ""}</b></div>
+          <div class="round-note">${note ? note + " " : ""}数据来源：${srcText}。</div>
+        </div>`;
+      } else {
+        const RMAP = [
+          ["br_time_round", "单局时长", "s"], ["ttt_roundtime_minutes", "单局时长", "m"],
+          ["br_time_preparing", "准备阶段", "s"], ["ttt_preptime_seconds", "准备阶段", "s"],
+          ["br_time_postround", "回合结束", "s"], ["ttt_posttime_seconds", "回合结束", "s"],
+          ["ttt_round_limit", "总局数上限", ""], ["br_roundrestart", "回合重启", ""],
+        ];
+        const extra = [];
+        const seenLabel = new Set();
+        for (const [k, label, unit] of RMAP) {
+          if (seenLabel.has(label)) continue;
+          const v = rules[k];
+          if (v === undefined || v === "" || v === "0") continue;
+          seenLabel.add(label);
+          let text = v;
+          const num = parseFloat(v);
+          if (unit === "s" && isFinite(num)) text = fmtSec(num) + "（" + v + "s）";
+          else if (unit === "m" && isFinite(num)) text = num + " 分钟";
+          extra.push(`<div><span>${label}</span><b>${esc(text)}</b></div>`);
+        }
+        roundBlock = `<div class="round-box">
+          ${extra.slice(0, 4).join("") || `<div><span>回合数据</span><b style="color:var(--ef-ink-2)">未上报</b></div>`}
+          <div class="round-note">当前接口未上报此服务器回合进度。${extra.length ? "上方展示来自服务器规则的回合时长配置。" : ""}</div>
+        </div>`;
+      }
+
+      return `<tr class="detail"><td colspan="9">
+        <div class="detail-inner">
+          <div class="detail-col">
+            <div class="dsec">
+              <div class="dsec-head">
+                <h4><span class="ef-eyebrow slash">ROUND</span><span>对局状态</span></h4>
+              </div>
+              ${roundBlock}
+              ${window.roundDetailsHtml(gamemode(s), r)}
+            </div>
+            <div class="dsec">
+              <div class="dsec-head">
+                <h4><span class="ef-eyebrow slash">PLAYERS</span><span>在线玩家</span></h4>
+                <span class="ef-field">${players.length} 位</span>
+              </div>
+              <div class="scroll-box">${pHead}${pRows}</div>
+            </div>
+          </div>
+          <div class="detail-col">
+            <div class="dsec">
+              <div class="dsec-head">
+                <h4><span class="ef-eyebrow slash">RULES</span><span>服务器规则</span></h4>
+                <div style="display:flex;align-items:center;gap:0.5rem">
+                  <span class="ef-field">${ruleKeys.length} / ${allRuleKeys.length}</span>
+                  <input class="rule-filter" type="text" placeholder="筛选规则…" value="${esc(state.ruleFilter)}" data-role="rule-filter" />
+                </div>
+              </div>
+              <div class="scroll-box">${rHead}${rRows}</div>
+              <ul class="ef-ledger detail-kv">${kv.map(([k, v]) => `<li><span>${esc(k)}</span><span class="ef-field">${k === "进服命令" ? `<code>${esc(v)}</code>` : esc(v)}</span></li>`).join("")}</ul>
+              <div class="ef-actions" style="margin-top:0.8rem">
+                <a class="ef-btn small go" href="steam://connect/${esc(s.address)}">Steam 直连进服</a>
+                <button class="ef-btn small" type="button" data-act="copy-cmd" data-key="${esc(s.address)}">复制 connect 命令</button>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
-    </div>
-  </td></tr>`;
-}
-
-function saveScrolls() {
-  const res = {};
-  const active = document.activeElement;
-  if (active?.dataset.act === "details") res.detailKey = active.dataset.key;
-  const p = document.querySelector(".players");
-  const r = document.querySelector(".rules");
-  if (p) res.p = p.scrollTop;
-  if (r) res.r = r.scrollTop;
-  const rf = document.querySelector("[data-role='rule-filter']");
-  if (rf && document.activeElement === rf) res.rfPos = [rf.selectionStart, rf.selectionEnd];
-  return res;
-}
-
-function restoreScrolls(s) {
-  if (s.detailKey) {
-    $("tbody").querySelector(`[data-act="details"][data-key="${CSS.escape(s.detailKey)}"]`)?.focus({ preventScroll: true });
-  }
-  const p = document.querySelector(".players");
-  const r = document.querySelector(".rules");
-  if (p && s.p != null) p.scrollTop = s.p;
-  if (r && s.r != null) r.scrollTop = s.r;
-  const rf = document.querySelector("[data-role='rule-filter']");
-  if (rf && s.rfPos) {
-    rf.focus();
-    try { rf.setSelectionRange(s.rfPos[0], s.rfPos[1]); } catch (e) { /* ignore */ }
-  }
-}
-
-function render() {
-  const scrolls = saveScrolls();
-  const list = visibleServers();
-  const filtered = $("filter").value.trim() !== "";
-  $("btn-clear-filter").hidden = !filtered;
-  $("empty").hidden = list.length > 0;
-  $("empty-title").textContent = filtered ? "没有匹配的服务器" : "暂无服务器数据";
-  $("empty-message").textContent = filtered ? "清除筛选可查看全部服务器。" : "可以点“立即刷新”重试。";
-  $("tbody").innerHTML = list.map((x) => rowHtml(x) + (state.openKey === x.address ? detailHtml(x) : "")).join("");
-  $("sort-compact").value = state.sortKey;
-  restoreScrolls(scrolls);
-  tickCountdowns();
-
-  document.querySelectorAll("thead th[data-sort]").forEach((th) => {
-    th.classList.toggle("sorted", th.dataset.sort === state.sortKey);
-    th.textContent = th.textContent.replace(/[ ▲▼]+$/, "") +
-      (th.dataset.sort === state.sortKey ? (state.sortDir > 0 ? " ▲" : " ▼") : "");
-  });
-}
-
-function updateStats() {
-  const on = state.servers.filter((s) => s.state === "ok");
-  $("s-online").textContent = on.length;
-  $("s-total").textContent = state.servers.length;
-  $("s-players").textContent = on.reduce((a, s) => a + ((s.info && s.info.players) || 0), 0);
-}
-
-function renderChips() {
-  const bDot = $("bridge-dot"), bText = $("bridge-text");
-  if (!state.bridgeUrl) {
-    bDot.className = "dot pause";
-    bText.textContent = "本机桥接: 未连接";
-  } else if (state.bridgeOk) {
-    bDot.className = "dot live";
-    bText.textContent = "本机桥接: 已连接";
-  } else {
-    bDot.className = "dot warn";
-    bText.textContent = `本机桥接: ${state.bridgeError || "重连中"}`;
-  }
-
-  const snapDot = $("snap-dot");
-  const snapText = $("snap-text");
-  if (state.bridgeOk) {
-    snapDot.className = "dot live";
-    snapText.textContent = "本机实时 A2S";
-  } else if (state.snapshot && state.snapshot.generated_at) {
-    const age = Date.now() / 1000 - state.snapshot.generated_at;
-    snapDot.className = age < 900 ? "dot live" : "dot warn";
-    const who = state.snapshot.collector === "github-actions" ? "Actions" : "快照";
-    snapText.textContent = `${who} · ${fmtAgo(state.snapshot.generated_at)}`;
-  } else {
-    snapDot.className = "dot warn";
-    snapText.textContent = "快照未加载";
-  }
-
-  const rDot = $("rounds-dot");
-  const rText = $("rounds-text");
-  const m = state.liveRoundsMeta;
-  if (!state.roundsAuto) {
-    rDot.className = "dot pause";
-    rText.textContent = "回合轮询已暂停";
-  } else if (m && m.ok) {
-    rDot.className = "dot live";
-    rText.textContent = `回合直连 · ${m.count} 台`;
-  } else if (m && m.error) {
-    rDot.className = "dot warn";
-    rText.textContent = `回合退避（${m.error}）`;
-  } else {
-    rDot.className = "dot pause";
-    rText.textContent = "回合直连中…";
-  }
-}
-
-function tickCountdowns() {
-  const now = Date.now() / 1000;
-  tickRoundInfo(now);
-  document.querySelectorAll("[data-cd]").forEach((el) => {
-    const base = parseFloat(el.dataset.cd);
-    const ts = parseFloat(el.dataset.ts);
-    if (!isFinite(base) || !isFinite(ts)) return;
-    const left = Math.max(0, Math.round(base - (now - ts)));
-    const text = fmtSec(left);
-    if (el.textContent !== text) el.textContent = text;
-    el.classList.toggle("cd-done", left <= 0);
-  });
-  if (!state.bridgeOk && state.snapshot && state.snapshot.generated_at) {
-    const who = state.snapshot.collector === "github-actions" ? "Actions" : "快照";
-    $("snap-text").textContent = `${who} · ${fmtAgo(state.snapshot.generated_at)}`;
-  }
-  const q = state.queue;
-  if (q && q.active && q.started_at) {
-    const live = fmtSec(now - q.started_at);
-    document.querySelectorAll(".btn-queued").forEach((el) => {
-      const text = "排队 " + live;
-      if (el.textContent !== text) el.textContent = text;
-    });
-    document.querySelectorAll(".queue-banner .qb-time").forEach((el) => {
-      if (el.textContent !== live) el.textContent = live;
-    });
-  }
-}
-
-/* ---------------- 挤服（本机桥接 + 纯网页守候） ---------------- */
-
-let audioCtx = null;
-function unlockAudio() {
-  try {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    if (!audioCtx) audioCtx = new AC();
-    if (audioCtx.state === "suspended") audioCtx.resume();
-  } catch (e) { /* ignore */ }
-}
-
-function playSlotChime() {
-  try {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    if (!audioCtx) audioCtx = new AC();
-    if (audioCtx.state === "suspended") audioCtx.resume();
-    const t0 = audioCtx.currentTime;
-    [523.25, 659.25, 783.99].forEach((freq, idx) => {
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.type = "sine";
-      osc.frequency.value = freq;
-      gain.gain.setValueAtTime(0.001, t0 + idx * 0.13);
-      gain.gain.exponentialRampToValueAtTime(0.18, t0 + idx * 0.13 + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.001, t0 + idx * 0.13 + 0.28);
-      osc.connect(gain);
-      gain.connect(audioCtx.destination);
-      osc.start(t0 + idx * 0.13);
-      osc.stop(t0 + idx * 0.13 + 0.3);
-    });
-  } catch (e) { /* ignore */ }
-}
-
-function notifySlot(title, body) {
-  if ("Notification" in window && Notification.permission === "granted") {
-    try { new Notification(title, { body }); } catch (e) { /* ignore */ }
-  }
-}
-
-function renderQueue() {
-  const el = $("queue-banner");
-  const q = state.queue;
-  if (!q) { el.hidden = true; el.innerHTML = ""; return; }
-
-  const name = q.label && q.label !== q.address ? `${q.label} · ` : "";
-  const people = q.players != null ? `${q.players}/${q.max_players ?? "?"}` : "—";
-  const elapsed = q.active && q.started_at ? Math.max(0, Date.now() / 1000 - q.started_at) : (q.elapsed || 0);
-  const modeTag = q.mode === "bridge"
-    ? (q.interval ? `本机 UDP · 每 ${q.interval} 秒` : "本机 UDP") : "网页守候 · 快照轮询";
-
-  if (q.active) {
-    el.className = "queue-banner";
-    el.hidden = false;
-    el.innerHTML = `
-      <span class="spin"></span>
-      <span class="qb-main">${q.status === "launching" ? "正在发起连接" : "正在挤服"} ${esc(name)}${esc(q.address)}</span>
-      <span class="pill pill-mode">${esc(modeTag)}</span>
-      <span class="qb-meta">当前 ${esc(people)} · 已探测 ${q.attempts || 0} 次 · 已等 <span class="qb-time">${fmtSec(elapsed)}</span></span>
-      ${q.reserved ? `<span class="qb-hint">该服有预留位，普通玩家可能挤不进</span>` : ""}
-      ${q.mode !== "bridge" ? `<span class="qb-hint">GitHub 快照约 5 分钟一轮，连接本机可实时探测</span>` : ""}
-      <span class="grow"></span>
-      ${q.mode !== "bridge" ? `<button type="button" data-act="queue-bridge">连接本机加速</button>` : ""}
-      <button type="button" data-act="queue-cli" data-key="${esc(q.address)}">复制 CLI 命令</button>
-      <a href="steam://connect/${esc(q.address)}" title="打开 Steam 服务器窗口，勾选“有空位时自动加入”也可由 Steam 原生排队">Steam 原生排队</a>
-      ${q.status === "watching" ? '<button type="button" data-act="queue-stop">取消排队</button>' : ""}`;
-    return;
-  }
-
-  if (q.status === "launched") {
-    el.className = "queue-banner ok";
-    el.hidden = false;
-    el.innerHTML = `
-      <span class="qb-main">${q.mode === "bridge" ? "已请求连接" : "检测到空位，请确认进服"} ${esc(name)}${esc(q.address)}</span>
-      <span class="qb-meta">当前 ${esc(people)} · 等了 ${fmtSec(elapsed)} · 探测 ${q.attempts || 0} 次</span>
-      <span class="grow"></span>
-      <a class="qb-go" href="steam://connect/${esc(q.address)}">立即进服</a>
-      <button type="button" data-act="queue-dismiss">知道了</button>`;
-    return;
-  }
-
-  if (q.status === "cancelled" || q.status === "failed") {
-    const meta = q.status === "failed"
-      ? esc(q.message || "挤服失败")
-      : `等了 ${fmtSec(elapsed)} · 探测 ${q.attempts || 0} 次`;
-    el.className = "queue-banner bad";
-    el.hidden = false;
-    el.innerHTML = `
-      <span class="qb-main">${q.status === "failed" ? "× 挤服失败" : "已取消排队"}</span>
-      <span class="qb-meta">${meta}</span>
-      <span class="grow"></span>
-      <button type="button" data-act="queue-dismiss">关闭</button>`;
-  }
-}
-
-async function startQueue(address) {
-  if (state.queue && state.queue.active) {
-    toast("已有服务器在排队中，请先取消当前排队");
-    return;
-  }
-  unlockAudio();
-  if ("Notification" in window && Notification.permission === "default") {
-    try { Notification.requestPermission(); } catch (e) { /* ignore */ }
-  }
-  const row = state.servers.find((x) => x.address === address) || {};
-  const info = row.info || {};
-  const label = row.label || info.name || "";
-
-  if (state.bridgeOk && state.bridgeUrl) {
-    try {
-      const resp = await fetch(`${state.bridgeUrl}/api/queue`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ address, label }),
-      });
-      const r = await resp.json();
-      if (!r.ok) { toast(r.error || "本机挤服启动失败"); return; }
-      state.queue = { ...(r.queue || {}), mode: "bridge" };
-      renderQueue();
-      render();
-      toast(r.launched ? (r.message || "已有空位，正在进入") : "已启动本机实时挤服");
-      setTimeout(pollBridge, 350);
-      return;
-    } catch (err) {
-      toast("本机桥接调用失败，已切换网页守候模式");
+      </td></tr>`;
     }
-  }
 
-  const players = info.players ?? null;
-  const max = info.max_players ?? null;
-  state.queue = {
-    active: true,
-    status: "watching",
-    mode: "web",
-    address,
-    label,
-    players,
-    max_players: max,
-    reserved: max >= 70 && players != null && players >= 62,
-    attempts: 1,
-    started_at: Date.now() / 1000,
-    elapsed: 0,
-  };
-  renderQueue();
-  render();
-  toast("已开启网页挤服守候（可点顶部连接本机加速）");
-}
-
-async function stopQueue() {
-  const q = state.queue;
-  if (!q) return;
-  if (q.mode === "bridge" && state.bridgeOk && state.bridgeUrl) {
-    try {
-      const resp = await fetch(`${state.bridgeUrl}/api/queue/stop`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reason: "已取消排队" }),
-      });
-      const r = await resp.json();
-      state.queue = r.queue ? { ...r.queue, mode: "bridge" } : null;
-      renderQueue();
-      render();
-      toast(r.ok ? "已取消本机排队" : (r.error || "取消本机排队失败"));
-      return;
-    } catch (e) { /* fallthrough */ }
-  }
-  state.queue = { ...q, active: false, status: "cancelled", elapsed: Math.max(0, Date.now() / 1000 - (q.started_at || Date.now() / 1000)) };
-  renderQueue();
-  render();
-  toast("已取消排队");
-}
-
-function checkWebQueueOnSnapshot() {
-  const q = state.queue;
-  if (!q || !q.active || q.mode !== "web") return;
-  const s = state.servers.find((x) => x.address === q.address);
-  if (!s) return;
-  const info = s.info || {};
-  q.attempts = (q.attempts || 0) + 1;
-  if (s.state === "ok" && info.max_players > 0 && info.players != null) {
-    q.players = info.players;
-    q.max_players = info.max_players;
-    q.reserved = info.max_players >= 70 && info.players >= 62;
-    if (info.players < info.max_players) {
-      q.active = false;
-      q.status = "launched";
-      q.elapsed = Math.max(0, Date.now() / 1000 - (q.started_at || Date.now() / 1000));
-      playSlotChime();
-      notifySlot(`有空位了！${q.label || q.address}`, `当前人数 ${info.players}/${info.max_players}，正在拉起 Steam 进服`);
-      toast(`检测到空位 ${info.players}/${info.max_players}，正在拉起 Steam`);
-      try { window.location.href = `steam://connect/${q.address}`; } catch (e) { /* ignore */ }
+    function saveScrolls() {
+      const res = {};
+      const active = document.activeElement;
+      if (active?.dataset.act === "details") res.detailKey = active.dataset.key;
+      const boxes = document.querySelectorAll(".scroll-box");
+      if (boxes[0]) res.p = boxes[0].scrollTop;
+      if (boxes[1]) res.r = boxes[1].scrollTop;
+      const rf = document.querySelector("[data-role='rule-filter']");
+      if (rf && document.activeElement === rf) res.rfPos = [rf.selectionStart, rf.selectionEnd];
+      return res;
     }
-  }
-  renderQueue();
-}
 
-async function fetchSnapshot(showToast) {
-  if (state.bridgeOk) return;
-  try {
-    const resp = await fetch(`./data/state.json?_=${Date.now()}`, { cache: "no-store" });
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    const data = await resp.json();
-    state.snapshot = data;
-    if (!state.bridgeOk) {
-      state.servers = Array.isArray(data.servers) ? data.servers : [];
-      updateStats();
-      checkWebQueueOnSnapshot();
-    }
-    renderChips();
-    render();
-    if (showToast) toast(`快照已更新（${fmtAgo(data.generated_at)}）`);
-  } catch (err) {
-    renderChips();
-    if (showToast) toast(`快照加载失败：${err.message || err}`);
-  }
-}
-
-let bridgePolling = false;
-async function pollBridge(forceFull) {
-  if (!state.bridgeUrl || bridgePolling) return;
-  bridgePolling = true;
-  const base = state.bridgeUrl.replace(/\/+$/, "");
-  try {
-    if (!forceFull && state.bridgeOk) {
-      const pr = await fetch(`${base}/api/pulse`, { cache: "no-store" });
-      if (pr.ok) {
-        const pj = await pr.json();
-        const rev = Array.isArray(pj.rev) ? pj.rev.join("-") : null;
-        if (rev && rev === state.bridgeRev) { bridgePolling = false; return; }
+    function restoreScrolls(s) {
+      if (s.detailKey) {
+        $("tbody").querySelector(`[data-act="details"][data-key="${CSS.escape(s.detailKey)}"]`)?.focus({ preventScroll: true });
+      }
+      const boxes = document.querySelectorAll(".scroll-box");
+      if (boxes[0] && s.p != null) boxes[0].scrollTop = s.p;
+      if (boxes[1] && s.r != null) boxes[1].scrollTop = s.r;
+      const rf = document.querySelector("[data-role='rule-filter']");
+      if (rf && s.rfPos) {
+        rf.focus();
+        try { rf.setSelectionRange(s.rfPos[0], s.rfPos[1]); } catch {}
       }
     }
-    const resp = await fetch(`${base}/api/state`, { cache: "no-store" });
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    const data = await resp.json();
-    if (!data.ok) throw new Error(data.error || "API 异常");
-    state.bridgeOk = true;
-    state.bridgeError = "";
-    const snapByAddr = new Map(((state.snapshot && state.snapshot.servers) || []).map((x) => [x.address, x]));
-    state.servers = (data.servers || []).map((s) => {
-      const prev = snapByAddr.get(s.address) || {};
-      const det = state.bridgeDetails && state.bridgeDetails.get(s.address);
-      return {
-        ...s,
-        players: (det && det.players) || prev.players || null,
-        players_error: (det && det.players_error) || prev.players_error || null,
-        rules: (det && det.rules) || prev.rules || null,
-        rules_error: (det && det.rules_error) || prev.rules_error || null,
-      };
-    });
-    const prevStatus = state.queue && state.queue.status;
-    if (data.queue) {
-      state.queue = { ...data.queue, mode: "bridge" };
-    } else if (state.queue && state.queue.mode === "bridge") {
-      state.queue = null;
-    }
-    const wasQueued = prevStatus === "watching" || prevStatus === "launching";
-    if (state.queue && state.queue.status === "launched" && wasQueued) {
-      playSlotChime();
-      notifySlot(`检测到空位 · ${state.queue.address}`, "本机 NeoProbe 已发出连接请求");
-      toast("已请求连接 " + state.queue.address);
-    }
-    if (state.queue && state.queue.status === "failed" && wasQueued) {
-      toast(state.queue.message || "挤服失败");
-    }
-    updateStats();
-    renderQueue();
-    renderChips();
-    render();
-    if (state.openKey) ensureBridgeDetail(state.openKey);
-  } catch (err) {
-    const wasOk = state.bridgeOk;
-    state.bridgeOk = false;
-    state.bridgeError = "连接失败";
-    if (wasOk && state.snapshot && state.snapshot.servers) {
-      state.servers = state.snapshot.servers;
-      updateStats();
-    }
-    renderChips();
-    render();
-  }
-  bridgePolling = false;
-}
 
-async function ensureBridgeDetail(key) {
-  if (!state.bridgeOk || !state.bridgeUrl) return;
-  if (!state.bridgeDetails) state.bridgeDetails = new Map();
-  const cached = state.bridgeDetails.get(key);
-  if (cached && Date.now() - cached.ts < 8000) return;
-  const base = state.bridgeUrl.replace(/\/+$/, "");
-  try {
-    const r = await (await fetch(`${base}/api/detail?address=${encodeURIComponent(key)}&players=1&rules=1`, { cache: "no-store" })).json();
-    if (!r.ok) return;
-    state.bridgeDetails.set(key, { ts: Date.now(), ...r });
-    const row = state.servers.find((x) => x.address === key);
-    if (row) {
-      row.players = r.players || [];
-      row.players_error = r.players_error || null;
-      row.rules = r.rules || {};
-      row.rules_error = r.rules_error || null;
-      if (state.openKey === key) render();
+    function renderOccupancyBars() {
+      const wrap = $("occ-bars");
+      if (!state.servers.length) {
+        wrap.innerHTML = "";
+        $("occ-summary").textContent = "—";
+        return;
+      }
+      let totalCur = 0;
+      let totalCap = 0;
+      wrap.innerHTML = state.servers.map((s, idx) => {
+        const i = s.info || {};
+        const online = s.state === "ok";
+        const cur = online ? (i.players || 0) : 0;
+        const max = online ? (i.max_players || 0) : 0;
+        if (online && max > 0) { totalCur += cur; totalCap += max; }
+        const ratio = max > 0 ? Math.min(1, cur / max) : 0;
+        const full = isServerFull(s);
+        const here = state.openKey === s.address;
+        const name = i.name || s.label || s.address;
+        const tip = online ? `${name}：${cur}/${max} 人` : `${name}：未响应`;
+        const cls = [
+          !online ? "is-offline" : "",
+          full ? "is-over" : "",
+          here ? "is-here" : "",
+        ].filter(Boolean).join(" ");
+        return `<li class="${cls}" style="--v:${online ? Math.max(0.06, ratio).toFixed(3) : "0.18"}" title="${esc(tip)}">
+          <button type="button" data-bar-addr="${esc(s.address)}" aria-label="${esc(tip)}"></button>
+          <span>${esc(shortLabel(s, idx))}</span>
+        </li>`;
+      }).join("");
+      const avgPct = totalCap > 0 ? Math.round((totalCur / totalCap) * 100) : 0;
+      $("occ-summary").textContent = `${totalCur} / ${totalCap} (${avgPct}%)`;
     }
-  } catch (e) { /* ignore */ }
-}
 
-let pendingRounds = null;
-async function fetchLiveRounds(force) {
-  const nowMs = Date.now();
-  const source = state.roundsUrl;
-  if ((!force && nowMs < state.nextRoundsAt) || pendingRounds?.source === source) return;
-  pendingRounds?.controller.abort();
-  const controller = new AbortController();
-  const request = { source, controller };
-  pendingRounds = request;
-  const timer = setTimeout(() => controller.abort(), 8000);
-  const sep = source.includes("?") ? "&" : "?";
-  try {
-    const resp = await fetch(`${source}${sep}_=${nowMs}`, { cache: "no-store", signal: controller.signal });
-    if (resp.status === 429) {
-      let retryAfter = 0;
+    function updateStats() {
+      const all = state.servers;
+      const on = all.filter((s) => s.state === "ok");
+      const full = on.filter((s) => isServerFull(s));
+      const open = on.filter((s) => !isServerFull(s));
+      const withRounds = all.filter((s) => hasActiveRound(s));
+      const players = on.reduce((a, s) => a + ((s.info && s.info.players) || 0), 0);
+      const freeSlots = on.reduce((a, s) => {
+        const i = s.info || {};
+        return a + Math.max(0, (i.max_players || 0) - (i.players || 0));
+      }, 0);
+
+      $("s-online").textContent = on.length;
+      $("nav-online-count").textContent = on.length;
+      $("s-total").textContent = all.length;
+      $("s-players").textContent = players;
+      $("s-full").textContent = full.length;
+      $("s-free").textContent = freeSlots;
+      $("s-full-box").classList.toggle("is-alert", full.length > 0 && open.length === 0);
+
+      $("cnt-all").textContent = all.length;
+      $("cnt-open").textContent = open.length;
+      $("cnt-full").textContent = full.length;
+      $("cnt-rounds").textContent = withRounds.length;
+
+      renderOccupancyBars();
+    }
+
+    function render() {
+      const scrolls = saveScrolls();
+      const list = visibleServers();
+      const hasQuery = $("filter").value.trim() !== "" || state.quickFilter !== "all";
+      $("btn-clear-filter").hidden = !hasQuery;
+      $("empty").hidden = list.length > 0;
+      $("empty-title").textContent = hasQuery ? "没有符合当前筛选条件的服务器" : "当前还没有服务器数据";
+      $("empty-message").textContent = hasQuery
+        ? "清除筛选条件即可重新显示全部收录的服务器。"
+        : "服务器状态快照加载完成后将在此列出全部节点，也可以点击“立即刷新”重试。";
+      $("list-summary").textContent = `${list.length} / ${state.servers.length} 台`;
+      $("tbody").innerHTML = list.map((x, idx) => rowHtml(x, idx) + (state.openKey === x.address ? detailHtml(x) : "")).join("");
+      $("sort-compact").value = state.sortKey;
+      $("th-lat").textContent = (state.bridgeOk ? "本机延迟" : "节点延迟") +
+        (state.sortKey === "rtt" ? (state.sortDir > 0 ? " ▲" : " ▼") : "");
+      restoreScrolls(scrolls);
+      tickCountdowns();
+      renderOccupancyBars();
+
+      document.querySelectorAll(".srv-table thead th[data-sort]").forEach((th) => {
+        th.classList.toggle("sorted", th.dataset.sort === state.sortKey);
+        if (th.id === "th-lat") return;
+        th.textContent = th.textContent.replace(/[ ▲▼]+$/, "") +
+          (th.dataset.sort === state.sortKey ? (state.sortDir > 0 ? " ▲" : " ▼") : "");
+      });
+    }
+
+    function renderChips() {
+      const bEl = $("bridge-text");
+      if (!state.bridgeUrl) {
+        bEl.className = "ef-field";
+        bEl.textContent = "未连接";
+      } else if (state.bridgeOk) {
+        bEl.className = "ef-field warn";
+        bEl.textContent = "已连接（本机 UDP）";
+      } else {
+        bEl.className = "ef-field warn";
+        bEl.textContent = state.bridgeError || "重连中";
+      }
+
+      const sEl = $("snap-text");
+      if (state.bridgeOk) {
+        sEl.className = "ef-field";
+        sEl.textContent = "本机实时 A2S";
+        $("s-mode-label").textContent = "本机桥接视角";
+        $("uplink-tag").textContent = "BRIDGE";
+        $("cluster-updated").textContent = "本机实时同步";
+      } else if (state.snapshot && state.snapshot.generated_at) {
+        const age = Date.now() / 1000 - state.snapshot.generated_at;
+        const who = state.snapshot.collector === "github-actions" ? "Actions 快照" : "本地快照";
+        const ago = fmtAgo(state.snapshot.generated_at);
+        sEl.className = age < 900 ? "ef-field" : "ef-field warn";
+        sEl.textContent = `${who} / ${ago}`;
+        $("s-mode-label").textContent = "云端快照视角";
+        $("uplink-tag").textContent = "WEB";
+        $("cluster-updated").textContent = `更新于 ${ago}`;
+      } else {
+        sEl.className = "ef-field warn";
+        sEl.textContent = "快照未加载";
+        $("cluster-updated").textContent = "等待快照";
+      }
+
+      const rEl = $("rounds-text");
+      const m = state.liveRoundsMeta;
+      if (!state.roundsAuto) {
+        rEl.className = "ef-field";
+        rEl.textContent = "已暂停轮询";
+      } else if (m && m.ok) {
+        rEl.className = "ef-field";
+        rEl.textContent = `直连中 / ${m.count} 台`;
+      } else if (m && m.error) {
+        rEl.className = "ef-field warn";
+        rEl.textContent = `退避（${m.error}）`;
+      } else {
+        rEl.className = "ef-field";
+        rEl.textContent = "直连中…";
+      }
+    }
+
+    function tickCountdowns() {
+      const now = Date.now() / 1000;
+      window.tickRoundInfo(now);
+      document.querySelectorAll("[data-cd]").forEach((el) => {
+        const base = parseFloat(el.dataset.cd);
+        const ts = parseFloat(el.dataset.ts);
+        if (!isFinite(base) || !isFinite(ts)) return;
+        const left = Math.max(0, Math.round(base - (now - ts)));
+        const text = fmtSec(left);
+        if (el.textContent !== text) el.textContent = text;
+        el.classList.toggle("cd-done", left <= 0);
+      });
+      if (!state.bridgeOk && state.snapshot && state.snapshot.generated_at) {
+        const who = state.snapshot.collector === "github-actions" ? "Actions 快照" : "本地快照";
+        const ago = fmtAgo(state.snapshot.generated_at);
+        $("snap-text").textContent = `${who} / ${ago}`;
+        $("cluster-updated").textContent = `更新于 ${ago}`;
+      }
+      const q = state.queue;
+      if (q && q.active && q.started_at) {
+        const live = fmtSec(now - q.started_at);
+        document.querySelectorAll(".btn-queued").forEach((el) => {
+          const text = "排队 " + live;
+          if (el.textContent !== text) el.textContent = text;
+        });
+        document.querySelectorAll(".queue-banner .qb-time").forEach((el) => {
+          if (el.textContent !== live) el.textContent = live;
+        });
+      }
+    }
+
+    /* ---------------- 挤服（本机桥接 + 纯网页守候） ---------------- */
+
+    let audioCtx = null;
+    function unlockAudio() {
       try {
-        const j = await resp.json();
-        retryAfter = Number(j.retry_after || 0) || 0;
-      } catch (e) { /* ignore */ }
-      if (pendingRounds !== request) return;
-      state.backoffSec = Math.min(60, Math.max(retryAfter, state.backoffSec ? state.backoffSec * 2 : 5));
-      state.nextRoundsAt = Date.now() + state.backoffSec * 1000;
-      state.liveRoundsMeta = { ok: false, error: "429 限流" };
-      renderChips();
-      return;
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+      } catch {}
     }
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    const data = await resp.json();
-    if (pendingRounds !== request) return;
-    const parsed = parseRoundsPayload(data);
-    if (!parsed.ok) {
-      state.backoffSec = Math.min(60, Math.max(parsed.retry_after || 0, state.backoffSec ? state.backoffSec * 2 : 5));
-      state.nextRoundsAt = Date.now() + state.backoffSec * 1000;
-      state.liveRoundsMeta = { ok: false, error: parsed.error };
-      renderChips();
-      return;
+
+    function playSlotChime() {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        if (!audioCtx) audioCtx = new AC();
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        const t0 = audioCtx.currentTime;
+        [523.25, 659.25, 783.99].forEach((freq, idx) => {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "sine";
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.001, t0 + idx * 0.13);
+          gain.gain.exponentialRampToValueAtTime(0.18, t0 + idx * 0.13 + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, t0 + idx * 0.13 + 0.28);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(t0 + idx * 0.13);
+          osc.stop(t0 + idx * 0.13 + 0.3);
+        });
+      } catch {}
     }
-    state.backoffSec = 0;
-    state.nextRoundsAt = Date.now() + 10000;
-    state.liveRounds = parsed.map;
-    state.liveRoundsMeta = { ok: true, fetched_at: parsed.fetched_at, count: parsed.count };
-    renderChips();
-    render();
-  } catch (err) {
-    if (pendingRounds !== request) return;
-    state.backoffSec = Math.min(60, state.backoffSec ? state.backoffSec * 2 : 5);
-    state.nextRoundsAt = Date.now() + state.backoffSec * 1000;
-    state.liveRoundsMeta = { ok: false, error: controller.signal.aborted ? "连接超时" : "连接失败" };
-    renderChips();
-  } finally {
-    clearTimeout(timer);
-    if (pendingRounds === request) pendingRounds = null;
-  }
-}
 
-/* ---------------- 交互 ---------------- */
-
-const savedFilter = localStorage.getItem(FILTER_KEY);
-if (savedFilter) $("filter").value = savedFilter;
-$("filter").oninput = () => {
-  localStorage.setItem(FILTER_KEY, $("filter").value);
-  render();
-};
-$("btn-clear-filter").onclick = () => {
-  $("filter").value = "";
-  $("filter").oninput();
-  $("filter").focus();
-};
-
-$("sort-compact").onchange = () => {
-  state.sortKey = $("sort-compact").value;
-  state.sortDir = state.sortKey === "players" ? -1 : 1;
-  render();
-};
-
-document.querySelectorAll("thead th[data-sort]").forEach((th) => {
-  th.onclick = () => {
-    const k = th.dataset.sort;
-    if (state.sortKey === k) state.sortDir *= -1;
-    else { state.sortKey = k; state.sortDir = 1; }
-    render();
-  };
-});
-
-$("tbody").addEventListener("input", (e) => {
-  if (e.target && e.target.dataset.role === "rule-filter") {
-    state.ruleFilter = e.target.value;
-    render();
-  }
-});
-
-$("tbody").addEventListener("click", async (e) => {
-  if (e.target && e.target.dataset.role === "rule-filter") {
-    e.stopPropagation();
-    return;
-  }
-  const actEl = e.target.closest("[data-act]");
-  if (actEl && actEl.dataset.act !== "details") {
-    e.stopPropagation();
-    const act = actEl.dataset.act;
-    const key = actEl.dataset.key;
-    if (act === "copy") {
-      try { await navigator.clipboard.writeText(key); toast("已复制 " + key); }
-      catch { toast("复制失败，请手动选择"); }
-    } else if (act === "copy-cmd") {
-      const cmd = `connect ${key}`;
-      try { await navigator.clipboard.writeText(cmd); toast("已复制 " + cmd); }
-      catch { toast("复制失败，请手动选择"); }
-    } else if (act === "join") {
-      toast("正在通过 Steam 连接 " + key);
-    } else if (act === "queue") {
-      startQueue(key);
-    } else if (act === "queue-stop") {
-      stopQueue();
-    }
-    return;
-  }
-  const row = e.target.closest("tr.row");
-  if (!row) return;
-  const key = row.dataset.key;
-  if (state.openKey === key) { state.openKey = null; render(); return; }
-  state.openKey = key;
-  state.ruleFilter = "";
-  render();
-  if (state.bridgeOk) ensureBridgeDetail(key);
-});
-
-$("snap-chip").onclick = () => fetchSnapshot(true);
-$("btn-refresh").onclick = async () => {
-  if (state.bridgeOk && state.bridgeUrl) {
-    await fetch(`${state.bridgeUrl.replace(/\/+$/, "")}/api/refresh`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
-    }).catch(() => {});
-    await Promise.all([pollBridge(true), fetchLiveRounds(true)]);
-    toast("已触发本机刷新与回合更新");
-    return;
-  }
-  await Promise.all([fetchSnapshot(false), fetchLiveRounds(true)]);
-  checkWebQueueOnSnapshot();
-  toast("已刷新快照与回合数据");
-};
-
-function openBridgeDialog() {
-  $("bridge-url-input").value = state.bridgeUrl || DEFAULT_BRIDGE_URL;
-  $("dlg-bridge").showModal();
-}
-$("bridge-chip").onclick = openBridgeDialog;
-$("dlg-bridge-cancel").onclick = () => $("dlg-bridge").close();
-$("dlg-bridge-off").onclick = () => {
-  state.bridgeUrl = "";
-  state.bridgeOk = false;
-  state.bridgeError = "";
-  localStorage.removeItem(BRIDGE_URL_KEY);
-  if (state.queue && state.queue.mode === "bridge") state.queue = null;
-  if (state.snapshot && state.snapshot.servers) {
-    state.servers = state.snapshot.servers;
-    updateStats();
-  }
-  $("dlg-bridge").close();
-  renderQueue();
-  renderChips();
-  render();
-  toast("已断开本机桥接，切回网页快照");
-};
-$("dlg-bridge-connect").onclick = async () => {
-  const url = ($("bridge-url-input").value.trim() || DEFAULT_BRIDGE_URL).replace(/\/+$/, "");
-  state.bridgeUrl = url;
-  localStorage.setItem(BRIDGE_URL_KEY, url);
-  $("dlg-bridge").close();
-  await pollBridge(true);
-  toast(state.bridgeOk ? "已连接本机 NeoProbe，可使用实时 UDP 挤服" : "连不上本机服务，请确认已加 --cors-origin 启动");
-};
-$("btn-copy-bridge-cmd").onclick = async () => {
-  const cmd = $("bridge-cmd").textContent;
-  try { await navigator.clipboard.writeText(cmd); toast("已复制启动命令"); }
-  catch { toast("复制失败，请手动选择"); }
-};
-
-$("queue-banner").addEventListener("click", async (e) => {
-  const btn = e.target.closest("button[data-act]");
-  if (!btn) return;
-  const act = btn.dataset.act;
-  if (act === "queue-stop") {
-    stopQueue();
-  } else if (act === "queue-dismiss") {
-    const wasBridge = state.queue && state.queue.mode === "bridge";
-    state.queue = null;
-    renderQueue();
-    render();
-    if (wasBridge && state.bridgeOk && state.bridgeUrl) {
-      fetch(`${state.bridgeUrl.replace(/\/+$/, "")}/api/queue/stop`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
-      }).catch(() => {});
-    }
-  } else if (act === "queue-bridge") {
-    openBridgeDialog();
-  } else if (act === "queue-cli") {
-    const cmd = `NeoProbe.exe --queue ${btn.dataset.key}`;
-    try { await navigator.clipboard.writeText(cmd); toast("已复制 " + cmd); }
-    catch { toast(cmd); }
-  }
-});
-
-$("btn-rounds-toggle").onclick = () => {
-  state.roundsAuto = !state.roundsAuto;
-  $("btn-rounds-toggle").textContent = state.roundsAuto ? "暂停回合" : "恢复回合";
-  renderChips();
-  if (state.roundsAuto) fetchLiveRounds(true);
-};
-
-$("rounds-chip").onclick = () => {
-  $("rounds-url-input").value = state.roundsUrl;
-  $("dlg-rounds").showModal();
-};
-$("dlg-rounds-cancel").onclick = () => $("dlg-rounds").close();
-$("dlg-rounds-reset").onclick = () => { $("rounds-url-input").value = DEFAULT_ROUNDS_API; };
-$("dlg-rounds-save").onclick = () => {
-  const v = $("rounds-url-input").value.trim() || DEFAULT_ROUNDS_API;
-  state.roundsUrl = v;
-  localStorage.setItem(ROUNDS_URL_KEY, v);
-  state.backoffSec = 0;
-  state.nextRoundsAt = 0;
-  $("dlg-rounds").close();
-  fetchLiveRounds(true);
-  toast("已更新回合接口地址");
-};
-
-$("btn-about").onclick = () => $("dlg-about").showModal();
-$("dlg-about-ok").onclick = () => $("dlg-about").close();
-
-const RX_ORIGIN = "https://rx.l1ght.xyz";
-const rxState = {
-  inited: false,
-  mode: "native",
-  path: "/",
-  page: 1,
-  perPage: 200,
-  total: 0,
-  items: [],
-  readme: "",
-  searchMode: false,
-  searchQuery: "",
-  localFilter: "",
-  loading: false,
-  error: "",
-};
-
-function rxEncodePath(p) {
-  return String(p || "/").split("/").filter(Boolean).map(encodeURIComponent).join("/");
-}
-
-function rxJoinPath(dir, name) {
-  const base = dir === "/" ? "" : dir.replace(/\/+$/, "");
-  return base + "/" + String(name || "").replace(/^\/+/, "");
-}
-
-function rxNormParent(raw) {
-  const cleaned = String(raw || "/").replace(/^\/root(?:\/RX)?(?=\/|$)/, "").replace(/\/+/g, "/");
-  return cleaned.startsWith("/") ? (cleaned || "/") : "/" + cleaned;
-}
-
-function rxDirectUrl(fullPath, sign) {
-  const enc = rxEncodePath(fullPath);
-  return `${RX_ORIGIN}/d/${enc}${sign ? "?sign=" + encodeURIComponent(sign) : ""}`;
-}
-
-function rxFmtSize(bytes, isDir) {
-  if (isDir) return "—";
-  const n = Number(bytes);
-  if (!isFinite(n) || n < 0) return "—";
-  if (n < 1024) return `${n} B`;
-  const units = ["KB", "MB", "GB", "TB"];
-  let v = n / 1024;
-  let u = 0;
-  while (v >= 1024 && u < units.length - 1) { v /= 1024; u++; }
-  return `${v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2)} ${units[u]}`;
-}
-
-function rxFmtTime(iso) {
-  if (!iso) return "—";
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return "—";
-  const p = (x) => String(x).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
-}
-
-function rxIcon(item) {
-  if (item.is_dir) return "📁";
-  const ext = (String(item.name || "").split(".").pop() || "").toLowerCase();
-  if (["rar", "zip", "7z", "tar", "gz", "vpk"].includes(ext)) return "📦";
-  if (["mp3", "wav", "ogg", "flac", "aac"].includes(ext)) return "🎵";
-  if (["png", "jpg", "jpeg", "gif", "webp", "svg"].includes(ext)) return "🖼️";
-  if (["mp4", "webm", "mkv", "mov"].includes(ext)) return "🎬";
-  if (["txt", "md", "pdf", "cfg", "lua", "json"].includes(ext)) return "📄";
-  return "📎";
-}
-
-function rxRenderReadme(raw) {
-  const box = $("rx-readme");
-  const text = String(raw || "").trim();
-  if (!text) { box.hidden = true; box.innerHTML = ""; return; }
-  const lines = text
-    .replace(/\r\n/g, "\n")
-    .split(/<br\s*\/?>|\n/i)
-    .map((s) => s.trim())
-    .filter(Boolean);
-  const htmlLines = lines.map((line) => {
-    const clean = line.replace(/#+/g, "").trim();
-    const parts = clean.split(/(https?:\/\/[^\s<>"']+)/g);
-    return parts.map((part, idx) => {
-      if (idx % 2 === 1) {
-        return `<a href="${esc(part)}" target="_blank" rel="noopener">${esc(part)}</a>`;
+    function notifySlot(title, body) {
+      if ("Notification" in window && Notification.permission === "granted") {
+        try { new Notification(title, { body }); } catch {}
       }
-      return esc(part);
-    }).join("");
-  });
-  box.innerHTML = `<b>目录说明（源自 rx.l1ght.xyz）</b>${htmlLines.join("<br>")}`;
-  box.hidden = false;
-}
+    }
 
-async function rxPost(endpoint, payload) {
-  const res = await fetch(`${RX_ORIGIN}${endpoint}`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data = await res.json();
-  if (!data || data.code !== 200) throw new Error((data && data.message) || "接口返回异常");
-  return data.data || {};
-}
+    function renderQueue() {
+      const el = $("queue-banner");
+      const q = state.queue;
+      if (!q) { el.hidden = true; el.innerHTML = ""; return; }
 
-async function rxLoadSettings() {
-  try {
-    const res = await fetch(`${RX_ORIGIN}/api/public/settings`, { cache: "no-store" });
-    if (!res.ok) return;
-    const data = await res.json();
-    const ann = String((data && data.data && data.data.announcement) || "")
-      .replace(/^#+\s*/, "").replace(/[\r\n]+/g, " ").trim();
-    if (ann) $("rx-announce").textContent = "· " + ann;
-  } catch (e) { /* ignore optional announcement */ }
-}
+      const name = q.label && q.label !== q.address ? `${q.label} / ` : "";
+      const people = q.players != null ? `${q.players}/${q.max_players ?? "?"}` : "—";
+      const elapsed = q.active && q.started_at ? Math.max(0, Date.now() / 1000 - q.started_at) : (q.elapsed || 0);
+      const modeTag = q.mode === "bridge"
+        ? (q.interval ? `本机 UDP / 每 ${q.interval} 秒` : "本机 UDP")
+        : "网页守候 / 快照轮询";
 
-async function rxLoadDir(path, page = 1, append = false, refresh = false) {
-  rxState.loading = true;
-  rxState.error = "";
-  rxState.searchMode = false;
-  if (!append) {
-    rxState.path = path || "/";
-    rxState.page = 1;
-    rxState.items = [];
-    rxState.readme = "";
-  }
-  $("btn-rx-clear").hidden = true;
-  rxRender();
-  try {
-    const data = await rxPost("/api/fs/list", {
-      path: rxState.path,
-      page,
-      per_page: rxState.perPage,
-      refresh,
+      if (q.active) {
+        el.className = "queue-banner ef-in-wipe";
+        el.hidden = false;
+        el.innerHTML = `
+          <div class="qb-top">
+            <span class="qb-flag">${q.status === "launching" ? "正在连接" : "自动挤服"}</span>
+            <span class="qb-title">${esc(name)}${esc(q.address)}</span>
+            <span class="ef-state">${esc(modeTag)}</span>
+            <div class="qb-acts">
+              ${q.mode !== "bridge" ? `<button class="ef-btn small" type="button" data-act="queue-bridge">连接本机加速</button>` : ""}
+              <button class="ef-btn small" type="button" data-act="queue-cli" data-key="${esc(q.address)}">复制 CLI 命令</button>
+              <a class="ef-btn small" href="steam://connect/${esc(q.address)}" title="打开 Steam 窗口启用原生排队">Steam 排队</a>
+              ${q.status === "watching" ? '<button class="ef-btn small danger" type="button" data-act="queue-stop">取消排队</button>' : ""}
+            </div>
+          </div>
+          <div class="ef-progress is-unknown" role="progressbar" aria-label="排队探测进行中">
+            <span class="ef-eyebrow slash">QUEUE WATCH</span>
+            <span class="ef-field">当前 ${esc(people)} │ 已探测 ${q.attempts || 0} 次 │ 已等 <span class="qb-time">${fmtSec(elapsed)}</span></span>
+            <i></i>
+          </div>
+          ${(q.reserved || q.mode !== "bridge") ? `<div class="qb-hints">
+            ${q.reserved ? `<span>该服存在预留位，普通玩家在 62 人以上可能无法挤入。</span>` : ""}
+            ${q.mode !== "bridge" ? `<span>网页快照约每 5 分钟刷新一轮；连接本机桥接可启用 3 秒实时 UDP 探测。</span>` : ""}
+          </div>` : ""}`;
+        return;
+      }
+
+      if (q.status === "launched") {
+        el.className = "queue-banner is-launched";
+        el.hidden = false;
+        el.innerHTML = `
+          <div class="qb-top">
+            <span class="qb-flag">空位就绪</span>
+            <span class="qb-title">${q.mode === "bridge" ? "已发起连接" : "检测到空位，请确认进服"}：${esc(name)}${esc(q.address)}</span>
+            <span class="ef-field">当前 ${esc(people)} │ 等了 ${fmtSec(elapsed)} │ 探测 ${q.attempts || 0} 次</span>
+            <div class="qb-acts">
+              <a class="ef-btn small go" href="steam://connect/${esc(q.address)}">立即进服</a>
+              <button class="ef-btn small" type="button" data-act="queue-dismiss">知道了</button>
+            </div>
+          </div>`;
+        return;
+      }
+
+      if (q.status === "cancelled" || q.status === "failed") {
+        const meta = q.status === "failed"
+          ? esc(q.message || "挤服失败")
+          : `等了 ${fmtSec(elapsed)} │ 探测 ${q.attempts || 0} 次`;
+        el.className = "queue-banner is-ended";
+        el.hidden = false;
+        el.innerHTML = `
+          <div class="qb-top">
+            <span class="qb-flag">${q.status === "failed" ? "挤服异常" : "排队结束"}</span>
+            <span class="qb-title">${q.status === "failed" ? "本次挤服未完成" : "已取消排队"}</span>
+            <span class="ef-field">${meta}</span>
+            <div class="qb-acts">
+              <button class="ef-btn small" type="button" data-act="queue-dismiss">关闭</button>
+            </div>
+          </div>`;
+      }
+    }
+
+    async function startQueue(address) {
+      if (state.queue && state.queue.active) {
+        toast("已有服务器在排队中，请先取消当前排队");
+        return;
+      }
+      unlockAudio();
+      if ("Notification" in window && Notification.permission === "default") {
+        try { Notification.requestPermission(); } catch {}
+      }
+      const row = state.servers.find((x) => x.address === address) || {};
+      const info = row.info || {};
+      const label = row.label || info.name || "";
+
+      if (state.bridgeOk && state.bridgeUrl) {
+        try {
+          const resp = await fetch(`${state.bridgeUrl}/api/queue`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ address, label }),
+          });
+          const r = await resp.json();
+          if (!r.ok) { toast(r.error || "本机挤服启动失败"); return; }
+          state.queue = { ...(r.queue || {}), mode: "bridge" };
+          renderQueue();
+          render();
+          toast(r.launched ? (r.message || "已有空位，正在进入") : "已启动本机实时挤服");
+          setTimeout(() => pollBridge(false), 350);
+          return;
+        } catch {
+          toast("本机桥接调用失败，已切换网页守候模式");
+        }
+      }
+
+      const players = info.players ?? null;
+      const max = info.max_players ?? null;
+      state.queue = {
+        active: true,
+        status: "watching",
+        mode: "web",
+        address,
+        label,
+        players,
+        max_players: max,
+        reserved: max >= 70 && players != null && players >= 62,
+        attempts: 1,
+        started_at: Date.now() / 1000,
+        elapsed: 0,
+      };
+      renderQueue();
+      render();
+      toast("已开启网页挤服守候，可连接本机桥接加速");
+    }
+
+    async function stopQueue() {
+      const q = state.queue;
+      if (!q) return;
+      if (q.mode === "bridge" && state.bridgeOk && state.bridgeUrl) {
+        try {
+          const resp = await fetch(`${state.bridgeUrl}/api/queue/stop`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ reason: "已取消排队" }),
+          });
+          const r = await resp.json();
+          state.queue = r.queue ? { ...r.queue, mode: "bridge" } : null;
+          renderQueue();
+          render();
+          toast(r.ok ? "已取消本机排队" : (r.error || "取消本机排队失败"));
+          return;
+        } catch {}
+      }
+      state.queue = { ...q, active: false, status: "cancelled", elapsed: Math.max(0, Date.now() / 1000 - (q.started_at || Date.now() / 1000)) };
+      renderQueue();
+      render();
+      toast("已取消排队");
+    }
+
+    function checkWebQueueOnSnapshot() {
+      const q = state.queue;
+      if (!q || !q.active || q.mode !== "web") return;
+      const s = state.servers.find((x) => x.address === q.address);
+      if (!s) return;
+      const info = s.info || {};
+      q.attempts = (q.attempts || 0) + 1;
+      if (s.state === "ok" && info.max_players > 0 && info.players != null) {
+        q.players = info.players;
+        q.max_players = info.max_players;
+        q.reserved = info.max_players >= 70 && info.players >= 62;
+        if (info.players < info.max_players) {
+          q.active = false;
+          q.status = "launched";
+          q.elapsed = Math.max(0, Date.now() / 1000 - (q.started_at || Date.now() / 1000));
+          playSlotChime();
+          notifySlot(`有空位了！${q.label || q.address}`, `当前人数 ${info.players}/${info.max_players}，正在拉起 Steam 进服`);
+          toast(`检测到空位 ${info.players}/${info.max_players}，正在拉起 Steam`);
+          try { window.location.href = `steam://connect/${q.address}`; } catch {}
+        }
+      }
+      renderQueue();
+    }
+
+    async function fetchSnapshot(showToast) {
+      if (state.bridgeOk) return;
+      try {
+        const resp = await fetch(`./data/state.json?_=${Date.now()}`, { cache: "no-store" });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        state.snapshot = data;
+        if (!state.bridgeOk) {
+          state.servers = Array.isArray(data.servers) ? data.servers : [];
+          updateStats();
+          checkWebQueueOnSnapshot();
+        }
+        renderChips();
+        render();
+        if (showToast) toast(`快照已更新（${fmtAgo(data.generated_at)}）`);
+      } catch (err) {
+        renderChips();
+        if (showToast) toast(`快照加载失败：${err.message || err}`);
+      }
+    }
+
+    let bridgePolling = false;
+    async function pollBridge(forceFull) {
+      if (!state.bridgeUrl || bridgePolling) return;
+      bridgePolling = true;
+      const base = state.bridgeUrl.replace(/\/+$/, "");
+      try {
+        if (!forceFull && state.bridgeOk) {
+          const pr = await fetch(`${base}/api/pulse`, { cache: "no-store" });
+          if (pr.ok) {
+            const pj = await pr.json();
+            const rev = Array.isArray(pj.rev) ? pj.rev.join("-") : null;
+            if (rev && rev === state.bridgeRev) { bridgePolling = false; return; }
+            if (rev) state.bridgeRev = rev;
+          }
+        }
+        const resp = await fetch(`${base}/api/state`, { cache: "no-store" });
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        if (!data.ok) throw new Error(data.error || "API 异常");
+        state.bridgeOk = true;
+        state.bridgeError = "";
+        const snapByAddr = new Map(((state.snapshot && state.snapshot.servers) || []).map((x) => [x.address, x]));
+        state.servers = (data.servers || []).map((s) => {
+          const prev = snapByAddr.get(s.address) || {};
+          const det = state.bridgeDetails.get(s.address);
+          return {
+            ...s,
+            players: (det && det.players) || prev.players || null,
+            players_error: (det && det.players_error) || prev.players_error || null,
+            rules: (det && det.rules) || prev.rules || null,
+            rules_error: (det && det.rules_error) || prev.rules_error || null,
+          };
+        });
+        const prevStatus = state.queue && state.queue.status;
+        if (data.queue) {
+          state.queue = { ...data.queue, mode: "bridge" };
+        } else if (state.queue && state.queue.mode === "bridge") {
+          state.queue = null;
+        }
+        const wasQueued = prevStatus === "watching" || prevStatus === "launching";
+        if (state.queue && state.queue.status === "launched" && wasQueued) {
+          playSlotChime();
+          notifySlot(`检测到空位 / ${state.queue.address}`, "本机 NeoProbe 已发出连接请求");
+          toast("已请求连接 " + state.queue.address);
+        }
+        if (state.queue && state.queue.status === "failed" && wasQueued) {
+          toast(state.queue.message || "挤服失败");
+        }
+        updateStats();
+        renderQueue();
+        renderChips();
+        render();
+        if (state.openKey) ensureBridgeDetail(state.openKey);
+      } catch {
+        const wasOk = state.bridgeOk;
+        state.bridgeOk = false;
+        state.bridgeError = "连接失败";
+        if (wasOk && state.snapshot && state.snapshot.servers) {
+          state.servers = state.snapshot.servers;
+          updateStats();
+        }
+        renderChips();
+        render();
+      }
+      bridgePolling = false;
+    }
+
+    async function ensureBridgeDetail(key) {
+      if (!state.bridgeOk || !state.bridgeUrl) return;
+      const cached = state.bridgeDetails.get(key);
+      if (cached && Date.now() - cached.ts < 8000) return;
+      const base = state.bridgeUrl.replace(/\/+$/, "");
+      try {
+        const r = await (await fetch(`${base}/api/detail?address=${encodeURIComponent(key)}&players=1&rules=1`, { cache: "no-store" })).json();
+        if (!r.ok) return;
+        state.bridgeDetails.set(key, { ts: Date.now(), ...r });
+        const row = state.servers.find((x) => x.address === key);
+        if (row) {
+          row.players = r.players || [];
+          row.players_error = r.players_error || null;
+          row.rules = r.rules || {};
+          row.rules_error = r.rules_error || null;
+          if (state.openKey === key) render();
+        }
+      } catch {}
+    }
+
+    let pendingRounds = null;
+    async function fetchLiveRounds(force) {
+      const nowMs = Date.now();
+      const source = state.roundsUrl;
+      if ((!force && nowMs < state.nextRoundsAt) || pendingRounds?.source === source) return;
+      pendingRounds?.controller.abort();
+      const controller = new AbortController();
+      const request = { source, controller };
+      pendingRounds = request;
+      const timer = setTimeout(() => controller.abort(), 8000);
+      const sep = source.includes("?") ? "&" : "?";
+      try {
+        const resp = await fetch(`${source}${sep}_=${nowMs}`, { cache: "no-store", signal: controller.signal });
+        if (resp.status === 429) {
+          let retryAfter = 0;
+          try {
+            const j = await resp.json();
+            retryAfter = Number(j.retry_after || 0) || 0;
+          } catch {}
+          if (pendingRounds !== request) return;
+          state.backoffSec = Math.min(60, Math.max(retryAfter, state.backoffSec ? state.backoffSec * 2 : 5));
+          state.nextRoundsAt = Date.now() + state.backoffSec * 1000;
+          state.liveRoundsMeta = { ok: false, error: "429 限流" };
+          renderChips();
+          return;
+        }
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const data = await resp.json();
+        if (pendingRounds !== request) return;
+        const parsed = parseRoundsPayload(data);
+        if (!parsed.ok) {
+          state.backoffSec = Math.min(60, Math.max(parsed.retry_after || 0, state.backoffSec ? state.backoffSec * 2 : 5));
+          state.nextRoundsAt = Date.now() + state.backoffSec * 1000;
+          state.liveRoundsMeta = { ok: false, error: parsed.error };
+          renderChips();
+          return;
+        }
+        state.backoffSec = 0;
+        state.nextRoundsAt = Date.now() + 10000;
+        state.liveRounds = parsed.map;
+        state.liveRoundsMeta = { ok: true, fetched_at: parsed.fetched_at, count: parsed.count };
+        updateStats();
+        renderChips();
+        render();
+      } catch {
+        if (pendingRounds !== request) return;
+        state.backoffSec = Math.min(60, state.backoffSec ? state.backoffSec * 2 : 5);
+        state.nextRoundsAt = Date.now() + state.backoffSec * 1000;
+        state.liveRoundsMeta = { ok: false, error: controller.signal.aborted ? "连接超时" : "连接失败" };
+        renderChips();
+      } finally {
+        clearTimeout(timer);
+        if (pendingRounds === request) pendingRounds = null;
+      }
+    }
+
+    /* ---------------- 交互绑定 ---------------- */
+
+    const savedFilter = localStorage.getItem(FILTER_KEY);
+    if (savedFilter) $("filter").value = savedFilter;
+    $("filter").oninput = () => {
+      localStorage.setItem(FILTER_KEY, $("filter").value);
+      render();
+    };
+    $("btn-clear-filter").onclick = () => {
+      $("filter").value = "";
+      localStorage.setItem(FILTER_KEY, "");
+      setQuickFilter("all");
+      $("filter").focus();
+    };
+
+    function setQuickFilter(val) {
+      state.quickFilter = val;
+      document.querySelectorAll("[data-quick]").forEach((btn) => {
+        const active = btn.dataset.quick === val;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-pressed", String(active));
+      });
+      render();
+    }
+
+    document.querySelectorAll("[data-quick]").forEach((btn) => {
+      btn.addEventListener("click", () => setQuickFilter(btn.dataset.quick));
     });
-    const list = Array.isArray(data.content) ? data.content : [];
-    const mapped = list.map((x) => ({
-      name: x.name,
-      is_dir: !!x.is_dir,
-      size: x.size,
-      modified: x.modified,
-      sign: x.sign || "",
-      parentPath: rxState.path,
-      fullPath: rxJoinPath(rxState.path, x.name),
-    }));
-    rxState.items = append ? rxState.items.concat(mapped) : mapped;
-    rxState.total = Number(data.total || rxState.items.length) || 0;
-    rxState.page = page;
-    rxState.readme = data.readme || "";
-  } catch (err) {
-    rxState.error = err.message || String(err);
-  } finally {
-    rxState.loading = false;
-    rxRender();
-  }
-}
 
-async function rxGlobalSearch(keyword, page = 1, append = false) {
-  const kw = String(keyword || "").trim();
-  if (!kw) return rxLoadDir(rxState.path, 1, false);
-  rxState.loading = true;
-  rxState.error = "";
-  rxState.searchMode = true;
-  rxState.searchQuery = kw;
-  if (!append) {
-    rxState.page = 1;
-    rxState.items = [];
-  }
-  $("btn-rx-clear").hidden = false;
-  rxRender();
-  try {
-    const data = await rxPost("/api/fs/search", {
-      parent: "/",
-      keywords: kw,
-      scope: 0,
-      page,
-      per_page: rxState.perPage,
+    $("occ-bars").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-bar-addr]");
+      if (!btn) return;
+      const addr = btn.dataset.barAddr;
+      if (state.quickFilter !== "all" || $("filter").value.trim()) {
+        $("filter").value = "";
+        localStorage.setItem(FILTER_KEY, "");
+        state.quickFilter = "all";
+        document.querySelectorAll("[data-quick]").forEach((b) => {
+          const active = b.dataset.quick === "all";
+          b.classList.toggle("is-active", active);
+          b.setAttribute("aria-pressed", String(active));
+        });
+      }
+      state.openKey = state.openKey === addr ? null : addr;
+      state.ruleFilter = "";
+      render();
+      if (state.openKey) {
+        if (state.bridgeOk) ensureBridgeDetail(addr);
+        const row = $("tbody").querySelector(`tr.row[data-key="${CSS.escape(addr)}"]`);
+        row?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" });
+      }
     });
-    const list = Array.isArray(data.content) ? data.content : [];
-    const mapped = list.map((x) => {
-      const parentPath = rxNormParent(x.parent);
-      return {
-        name: x.name,
-        is_dir: !!x.is_dir,
-        size: x.size,
-        modified: x.modified || "",
-        sign: x.sign || "",
-        parentPath,
-        fullPath: rxJoinPath(parentPath, x.name),
+
+    $("sort-compact").onchange = () => {
+      state.sortKey = $("sort-compact").value;
+      state.sortDir = state.sortKey === "players" ? -1 : 1;
+      render();
+    };
+
+    document.querySelectorAll(".srv-table thead th[data-sort]").forEach((th) => {
+      th.onclick = () => {
+        const k = th.dataset.sort;
+        if (state.sortKey === k) state.sortDir *= -1;
+        else { state.sortKey = k; state.sortDir = k === "players" ? -1 : 1; }
+        render();
       };
     });
-    rxState.items = append ? rxState.items.concat(mapped) : mapped;
-    rxState.total = Number(data.total || rxState.items.length) || 0;
-    rxState.page = page;
-  } catch (err) {
-    rxState.error = err.message || String(err);
-  } finally {
-    rxState.loading = false;
-    rxRender();
-  }
-}
 
-async function rxResolveFileUrl(fullPath, sign) {
-  try {
-    const info = await rxPost("/api/fs/get", { path: fullPath });
-    if (info.raw_url) return info.raw_url;
-    if (info.sign) return rxDirectUrl(fullPath, info.sign);
-  } catch (e) { /* fall back to direct /d/ path */ }
-  return sign ? rxDirectUrl(fullPath, sign) : `${RX_ORIGIN}/${rxEncodePath(fullPath)}`;
-}
-
-function rxRenderCrumbs() {
-  const wrap = $("rx-crumbs");
-  if (rxState.searchMode) {
-    wrap.innerHTML = `<button class="rx-crumb" type="button" data-rx-path="/">🏠 根目录</button>`
-      + `<span class="rx-sep">/</span>`
-      + `<span class="rx-crumb cur">全站搜索：${esc(rxState.searchQuery)}（${rxState.total}）</span>`;
-    return;
-  }
-  const parts = rxState.path.split("/").filter(Boolean);
-  let html = `<button class="rx-crumb${parts.length ? "" : " cur"}" type="button" data-rx-path="/">🏠 根目录</button>`;
-  let acc = "";
-  parts.forEach((p, idx) => {
-    acc += "/" + p;
-    const isLast = idx === parts.length - 1;
-    html += `<span class="rx-sep">/</span>`
-      + `<button class="rx-crumb${isLast ? " cur" : ""}" type="button" data-rx-path="${esc(acc)}">${esc(p)}</button>`;
-  });
-  wrap.innerHTML = html;
-}
-
-function rxRender() {
-  rxRenderCrumbs();
-  const tbody = $("rx-tbody");
-  const empty = $("rx-empty");
-  const more = $("rx-more");
-  const kw = rxState.searchMode ? "" : rxState.localFilter.trim().toLowerCase();
-  const visible = rxState.items.filter((x) => !kw || x.name.toLowerCase().includes(kw));
-  visible.sort((a, b) => (b.is_dir - a.is_dir) || a.name.localeCompare(b.name, "zh-CN"));
-
-  if (rxState.loading && !rxState.items.length) {
-    tbody.innerHTML = "";
-    empty.hidden = false;
-    $("rx-empty-title").textContent = rxState.searchMode ? "正在全站搜索…" : "正在加载目录…";
-    $("rx-empty-sub").textContent = "正在直连 rx.l1ght.xyz";
-    more.hidden = true;
-    return;
-  }
-  if (rxState.error) {
-    tbody.innerHTML = "";
-    empty.hidden = false;
-    $("rx-empty-title").textContent = "资源目录读取失败";
-    $("rx-empty-sub").textContent = `${rxState.error}（可点击上方「切换原站视图」或「新窗口打开」）`;
-    more.hidden = true;
-    return;
-  }
-  if (!visible.length) {
-    tbody.innerHTML = "";
-    empty.hidden = false;
-    $("rx-empty-title").textContent = rxState.searchMode ? "没有搜到匹配文件" : "当前目录没有匹配项";
-    $("rx-empty-sub").textContent = rxState.searchMode ? "试试更换关键词，或点击「返回目录」" : "点击回车可在整个资源站全局搜索";
-    more.hidden = true;
-  } else {
-    empty.hidden = true;
-    tbody.innerHTML = visible.map((x) => {
-      const idx = rxState.items.indexOf(x);
-      const webHref = `${RX_ORIGIN}/${rxEncodePath(x.fullPath)}`;
-      if (x.is_dir) {
-        return `<tr class="row" data-rx-idx="${idx}">`
-          + `<td><div class="rx-name dir"><span class="rx-icon">${rxIcon(x)}</span><span>${esc(x.name)}</span></div>`
-          + (rxState.searchMode ? `<div class="rx-parent">${esc(x.parentPath)}</div>` : "")
-          + `</td>`
-          + `<td class="rx-meta">—</td>`
-          + `<td class="rx-meta">${esc(rxFmtTime(x.modified))}</td>`
-          + `<td class="actions"><button class="btn-ghost btn-sm" type="button" data-rx-open="${idx}">打开目录</button></td>`
-          + `</tr>`;
+    $("tbody").addEventListener("input", (e) => {
+      if (e.target && e.target.dataset.role === "rule-filter") {
+        state.ruleFilter = e.target.value;
+        render();
       }
-      const dHref = x.sign ? rxDirectUrl(x.fullPath, x.sign) : webHref;
-      return `<tr class="row" data-rx-idx="${idx}">`
-        + `<td><div class="rx-name"><span class="rx-icon">${rxIcon(x)}</span><span>${esc(x.name)}</span></div>`
-        + (rxState.searchMode ? `<div class="rx-parent">${esc(x.parentPath)}</div>` : "")
-        + `</td>`
-        + `<td class="rx-meta">${esc(rxFmtSize(x.size, false))}</td>`
-        + `<td class="rx-meta">${esc(rxFmtTime(x.modified))}</td>`
-        + `<td class="actions">`
-        + (x.sign
-            ? `<a class="btn-primary btn-sm" href="${esc(dHref)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">下载</a> `
-            : `<button class="btn-primary btn-sm" type="button" data-rx-dl="${idx}">下载</button> `)
-        + `<button class="btn-ghost btn-sm" type="button" data-rx-copy="${idx}">复制</button>`
-        + `</td></tr>`;
-    }).join("");
-    more.hidden = rxState.items.length >= rxState.total;
-  }
-  rxRenderReadme(rxState.searchMode ? "" : rxState.readme);
-}
+    });
 
-$("rx-crumbs").addEventListener("click", (e) => {
-  const btn = e.target.closest("[data-rx-path]");
-  if (!btn) return;
-  $("rx-search").value = "";
-  rxState.localFilter = "";
-  rxLoadDir(btn.dataset.rxPath || "/");
-});
+    $("tbody").addEventListener("click", async (e) => {
+      if (e.target && e.target.dataset.role === "rule-filter") {
+        e.stopPropagation();
+        return;
+      }
+      const actEl = e.target.closest("[data-act]");
+      if (actEl && actEl.dataset.act !== "details") {
+        e.stopPropagation();
+        const act = actEl.dataset.act;
+        const key = actEl.dataset.key;
+        if (act === "copy") {
+          try { await navigator.clipboard.writeText(key); flashDone(actEl, "已复制"); toast("已复制 " + key); }
+          catch { toast("复制失败，请手动选择"); }
+        } else if (act === "copy-cmd") {
+          const cmd = `connect ${key}`;
+          try { await navigator.clipboard.writeText(cmd); flashDone(actEl, "已复制"); toast("已复制 " + cmd); }
+          catch { toast("复制失败，请手动选择"); }
+        } else if (act === "join") {
+          toast("正在通过 Steam 连接 " + key);
+        } else if (act === "queue") {
+          startQueue(key);
+        } else if (act === "queue-stop") {
+          stopQueue();
+        }
+        return;
+      }
+      const row = e.target.closest("tr.row");
+      if (!row) return;
+      const key = row.dataset.key;
+      if (state.openKey === key) { state.openKey = null; render(); return; }
+      state.openKey = key;
+      state.ruleFilter = "";
+      render();
+      if (state.bridgeOk) ensureBridgeDetail(key);
+    });
 
-$("rx-tbody").addEventListener("click", async (e) => {
-  const copyBtn = e.target.closest("[data-rx-copy]");
-  if (copyBtn) {
-    e.stopPropagation();
-    const item = rxState.items[Number(copyBtn.dataset.rxCopy)];
-    if (!item) return;
-    const url = await rxResolveFileUrl(item.fullPath, item.sign);
-    try { await navigator.clipboard.writeText(url); toast("已复制下载直链"); }
-    catch { toast(url); }
-    return;
-  }
-  const dlBtn = e.target.closest("[data-rx-dl]");
-  if (dlBtn) {
-    e.stopPropagation();
-    const item = rxState.items[Number(dlBtn.dataset.rxDl)];
-    if (!item) return;
-    dlBtn.disabled = true;
-    const url = await rxResolveFileUrl(item.fullPath, item.sign);
-    dlBtn.disabled = false;
-    const a = document.createElement("a");
-    a.href = url;
-    a.target = "_blank";
-    a.rel = "noopener";
-    a.click();
-    return;
-  }
-  const openBtn = e.target.closest("[data-rx-open]");
-  const row = e.target.closest("tr[data-rx-idx]");
-  if (e.target.closest("a")) return;
-  const idx = openBtn ? Number(openBtn.dataset.rxOpen) : (row ? Number(row.dataset.rxIdx) : -1);
-  const item = rxState.items[idx];
-  if (!item) return;
-  if (item.is_dir) {
-    $("rx-search").value = "";
-    rxState.localFilter = "";
-    rxLoadDir(item.fullPath);
-  } else if (item.sign) {
-    window.open(rxDirectUrl(item.fullPath, item.sign), "_blank", "noopener");
-  } else {
-    const url = await rxResolveFileUrl(item.fullPath, item.sign);
-    window.open(url, "_blank", "noopener");
-  }
-});
+    $("btn-refresh").onclick = async () => {
+      const btn = $("btn-refresh");
+      btn.setAttribute("aria-busy", "true");
+      try {
+        if (state.bridgeOk && state.bridgeUrl) {
+          await fetch(`${state.bridgeUrl.replace(/\/+$/, "")}/api/refresh`, {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
+          }).catch(() => {});
+          await Promise.all([pollBridge(true), fetchLiveRounds(true)]);
+          toast("已触发本机刷新与回合更新");
+        } else {
+          await Promise.all([fetchSnapshot(false), fetchLiveRounds(true)]);
+          checkWebQueueOnSnapshot();
+          toast("已刷新快照与回合数据");
+        }
+        flashDone(btn, "已刷新");
+      } finally {
+        btn.removeAttribute("aria-busy");
+      }
+    };
 
-$("rx-search").addEventListener("input", () => {
-  rxState.localFilter = $("rx-search").value;
-  if (!rxState.searchMode) rxRender();
-});
-$("rx-search").addEventListener("keydown", (e) => {
-  if (e.key === "Enter") {
-    e.preventDefault();
-    rxGlobalSearch($("rx-search").value);
-  }
-});
-$("btn-rx-search").onclick = () => rxGlobalSearch($("rx-search").value);
-$("btn-rx-clear").onclick = () => {
-  $("rx-search").value = "";
-  rxState.localFilter = "";
-  rxLoadDir(rxState.path);
-};
-$("btn-rx-refresh").onclick = () => {
-  if (rxState.searchMode) rxGlobalSearch(rxState.searchQuery);
-  else rxLoadDir(rxState.path, 1, false, true);
-};
-$("btn-rx-more").onclick = () => {
-  const nextPage = rxState.page + 1;
-  if (rxState.searchMode) rxGlobalSearch(rxState.searchQuery, nextPage, true);
-  else rxLoadDir(rxState.path, nextPage, true);
-};
-$("btn-rx-mode").onclick = () => {
-  const toEmbed = rxState.mode === "native";
-  rxState.mode = toEmbed ? "embed" : "native";
-  $("rx-native").hidden = toEmbed;
-  $("rx-embed").hidden = !toEmbed;
-  $("btn-rx-mode").textContent = toEmbed ? "返回清爽列表" : "切换原站视图";
-  if (toEmbed) {
-    const frame = $("rx-frame");
-    if (!frame.dataset.loaded) {
-      frame.dataset.loaded = "1";
-      frame.src = RX_ORIGIN + "/";
+    function openBridgeDialog() {
+      $("bridge-url-input").value = state.bridgeUrl || DEFAULT_BRIDGE_URL;
+      $("dlg-bridge").showModal();
     }
-  }
-};
+    $("bridge-chip").onclick = openBridgeDialog;
+    $("dlg-bridge-off").onclick = () => {
+      state.bridgeUrl = "";
+      state.bridgeOk = false;
+      state.bridgeError = "";
+      localStorage.removeItem(BRIDGE_URL_KEY);
+      if (state.queue && state.queue.mode === "bridge") state.queue = null;
+      if (state.snapshot && state.snapshot.servers) {
+        state.servers = state.snapshot.servers;
+        updateStats();
+      }
+      closeDialog($("dlg-bridge"));
+      renderQueue();
+      renderChips();
+      render();
+      toast("已断开本机桥接，切回网页快照");
+    };
+    $("dlg-bridge-connect").onclick = async () => {
+      const url = ($("bridge-url-input").value.trim() || DEFAULT_BRIDGE_URL).replace(/\/+$/, "");
+      state.bridgeUrl = url;
+      localStorage.setItem(BRIDGE_URL_KEY, url);
+      closeDialog($("dlg-bridge"));
+      await pollBridge(true);
+      toast(state.bridgeOk ? "已连接本机 NeoProbe，可使用实时 UDP 挤服" : "连不上本机服务，请确认已加 --cors-origin 启动");
+    };
+    $("btn-copy-bridge-cmd").onclick = async () => {
+      const cmd = $("bridge-cmd").textContent;
+      try { await navigator.clipboard.writeText(cmd); flashDone($("btn-copy-bridge-cmd"), "已复制"); toast("已复制启动命令"); }
+      catch { toast("复制失败，请手动选择"); }
+    };
 
-function switchView(view, updateHash = true) {
-  const v = (view === "goc" || view === "rx") ? view : "servers";
-  $("view-servers").hidden = v !== "servers";
-  $("view-goc").hidden = v !== "goc";
-  $("view-rx").hidden = v !== "rx";
-  for (const k of ["servers", "goc", "rx"]) {
-    const tab = $("tab-" + k);
-    const active = k === v;
-    tab.classList.toggle("active", active);
-    tab.setAttribute("aria-selected", String(active));
-  }
-  if (v === "goc") {
-    const frame = $("goc-frame");
-    if (!frame.dataset.loaded) {
-      frame.dataset.loaded = "1";
-      frame.src = "./goc.html?embed=1";
+    $("queue-banner").addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-act]");
+      if (!btn) return;
+      const act = btn.dataset.act;
+      if (act === "queue-stop") {
+        stopQueue();
+      } else if (act === "queue-dismiss") {
+        const wasBridge = state.queue && state.queue.mode === "bridge";
+        state.queue = null;
+        renderQueue();
+        render();
+        if (wasBridge && state.bridgeOk && state.bridgeUrl) {
+          fetch(`${state.bridgeUrl.replace(/\/+$/, "")}/api/queue/stop`, {
+            method: "POST", headers: { "Content-Type": "application/json" }, body: "{}",
+          }).catch(() => {});
+        }
+      } else if (act === "queue-bridge") {
+        openBridgeDialog();
+      } else if (act === "queue-cli") {
+        const cmd = `NeoProbe.exe --queue ${btn.dataset.key}`;
+        try { await navigator.clipboard.writeText(cmd); flashDone(btn, "已复制"); toast("已复制 " + cmd); }
+        catch { toast(cmd); }
+      }
+    });
+
+    $("btn-rounds-toggle").onclick = () => {
+      state.roundsAuto = !state.roundsAuto;
+      $("btn-rounds-toggle").textContent = state.roundsAuto ? "暂停回合" : "恢复回合";
+      renderChips();
+      if (state.roundsAuto) fetchLiveRounds(true);
+    };
+
+    $("rounds-chip").onclick = () => {
+      $("rounds-url-input").value = state.roundsUrl;
+      $("dlg-rounds").showModal();
+    };
+    $("dlg-rounds-reset").onclick = () => { $("rounds-url-input").value = DEFAULT_ROUNDS_API; };
+    $("dlg-rounds-save").onclick = () => {
+      const v = $("rounds-url-input").value.trim() || DEFAULT_ROUNDS_API;
+      state.roundsUrl = v;
+      localStorage.setItem(ROUNDS_URL_KEY, v);
+      state.backoffSec = 0;
+      state.nextRoundsAt = 0;
+      closeDialog($("dlg-rounds"));
+      fetchLiveRounds(true);
+      toast("已更新回合接口地址");
+    };
+
+    $("btn-about").onclick = () => $("dlg-about").showModal();
+
+    /* ---------------- RX 美化资源站（直连 rx.l1ght.xyz） ---------------- */
+
+    const RX_ORIGIN = "https://rx.l1ght.xyz";
+    const rxState = {
+      inited: false,
+      mode: "native",
+      path: "/",
+      page: 1,
+      perPage: 200,
+      total: 0,
+      items: [],
+      readme: "",
+      searchMode: false,
+      searchQuery: "",
+      localFilter: "",
+      loading: false,
+      error: "",
+    };
+
+    function rxEncodePath(p) {
+      return String(p || "/").split("/").filter(Boolean).map(encodeURIComponent).join("/");
     }
-  } else if (v === "rx" && !rxState.inited) {
-    rxState.inited = true;
-    rxLoadSettings();
-    rxLoadDir("/");
-  }
-  if (updateHash && typeof history?.replaceState === "function") {
-    const targetHash = v === "servers" ? "" : "#" + v;
-    if ((location.hash || "") !== targetHash) {
-      history.replaceState(null, "", location.pathname + location.search + targetHash);
+
+    function rxJoinPath(dir, name) {
+      const base = dir === "/" ? "" : dir.replace(/\/+$/, "");
+      return base + "/" + String(name || "").replace(/^\/+/, "");
     }
-  }
-}
 
-$("tab-servers").onclick = () => switchView("servers");
-$("tab-goc").onclick = () => switchView("goc");
-$("tab-rx").onclick = () => switchView("rx");
-$("btn-goc-back").onclick = () => switchView("servers");
-$("btn-rx-back").onclick = () => switchView("servers");
-
-window.addEventListener("message", (e) => {
-  if (e.origin !== location.origin) return;
-  const msg = e.data;
-  if (msg && msg.type === "neoprobe-goc-height" && typeof msg.height === "number" && msg.height > 200) {
-    $("goc-frame").style.height = Math.ceil(msg.height) + "px";
-  }
-});
-
-document.addEventListener("keydown", (e) => {
-  if (e.key === "/" && !["INPUT", "TEXTAREA"].includes(document.activeElement.tagName)) {
-    if (!$("view-servers").hidden) {
-      e.preventDefault();
-      $("filter").focus();
-    } else if (!$("view-rx").hidden && !$("rx-native").hidden) {
-      e.preventDefault();
-      $("rx-search").focus();
+    function rxNormParent(raw) {
+      const cleaned = String(raw || "/").replace(/^\/root(?:\/RX)?(?=\/|$)/, "").replace(/\/+/g, "/");
+      return cleaned.startsWith("/") ? (cleaned || "/") : "/" + cleaned;
     }
-    return;
-  }
-  if (e.key === "Escape" && !$("view-servers").hidden && state.openKey) {
-    state.openKey = null;
-    render();
-  }
-});
 
-(function initOpenFromHash() {
-  const h = location.hash || "";
-  if (h === "#goc" || h.startsWith("#goc&")) { switchView("goc", false); return; }
-  if (h === "#rx" || h.startsWith("#rx&")) { switchView("rx", false); return; }
-  const m = /(?:^|#|&)open=([^&]+)/.exec(h);
-  if (m) { try { state.openKey = decodeURIComponent(m[1]); } catch (e) { /* ignore */ } }
-})();
+    function rxDirectUrl(fullPath, sign) {
+      const enc = rxEncodePath(fullPath);
+      return `${RX_ORIGIN}/d/${enc}${sign ? "?sign=" + encodeURIComponent(sign) : ""}`;
+    }
 
-window.addEventListener("hashchange", () => {
-  const h = location.hash || "";
-  if (h === "#goc" || h.startsWith("#goc&")) switchView("goc", false);
-  else if (h === "#rx" || h.startsWith("#rx&")) switchView("rx", false);
-  else switchView("servers", false);
-});
+    function rxFmtSize(bytes, isDir) {
+      if (isDir) return "—";
+      const n = Number(bytes);
+      if (!isFinite(n) || n < 0) return "—";
+      if (n < 1024) return `${n} B`;
+      const units = ["KB", "MB", "GB", "TB"];
+      let v = n / 1024;
+      let u = 0;
+      while (v >= 1024 && u < units.length - 1) { v /= 1024; u++; }
+      return `${v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2)} ${units[u]}`;
+    }
 
-// 启动加载：先读静态快照，再直连 status.php；若已配置本机桥接则同步拉取实时状态
-fetchSnapshot(false);
-fetchLiveRounds(true);
-if (state.bridgeUrl) pollBridge(true);
-setInterval(() => { if (!document.hidden && state.roundsAuto) fetchLiveRounds(false); }, 2000);
-setInterval(() => { if (!document.hidden && state.bridgeUrl) pollBridge(false); }, 1000);
-setInterval(() => {
-  if (document.hidden || state.bridgeOk) return;
-  fetchSnapshot(false);
-}, 15000);
-setInterval(tickCountdowns, 1000);
-</script>
+    function rxFmtTime(iso) {
+      if (!iso) return "—";
+      const d = new Date(iso);
+      if (isNaN(d.getTime())) return "—";
+      const p = (x) => String(x).padStart(2, "0");
+      return `${d.getFullYear()}.${p(d.getMonth() + 1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+    }
+
+    function rxKindTag(item) {
+      if (item.is_dir) return "DIR";
+      const ext = (String(item.name || "").split(".").pop() || "").toUpperCase();
+      return ext && ext.length <= 5 ? ext : "FILE";
+    }
+
+    function rxRenderReadme(raw) {
+      const box = $("rx-readme");
+      const text = String(raw || "").trim();
+      if (!text) { box.hidden = true; box.innerHTML = ""; return; }
+      const lines = text
+        .replace(/\r\n/g, "\n")
+        .split(/<br\s*\/?>|\n/i)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const htmlLines = lines.map((line) => {
+        const clean = line.replace(/#+/g, "").trim();
+        const parts = clean.split(/(https?:\/\/[^\s<>"']+)/g);
+        return parts.map((part, idx) => {
+          if (idx % 2 === 1) {
+            return `<a href="${esc(part)}" target="_blank" rel="noopener">${esc(part)}</a>`;
+          }
+          return esc(part);
+        }).join("");
+      });
+      box.innerHTML = `<div>${htmlLines.join("<br>")}</div>`;
+      box.hidden = false;
+    }
+
+    async function rxPost(endpoint, payload) {
+      const res = await fetch(`${RX_ORIGIN}${endpoint}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      if (!data || data.code !== 200) throw new Error((data && data.message) || "接口返回异常");
+      return data.data || {};
+    }
+
+    async function rxLoadSettings() {
+      try {
+        const res = await fetch(`${RX_ORIGIN}/api/public/settings`, { cache: "no-store" });
+        if (!res.ok) return;
+        const data = await res.json();
+        const ann = String((data && data.data && data.data.announcement) || "")
+          .replace(/^#+\s*/, "").replace(/[\r\n]+/g, " ").trim();
+        if (ann) $("rx-announce").textContent = " 公告：" + ann;
+      } catch {}
+    }
+
+    async function rxLoadDir(path, page = 1, append = false, refresh = false) {
+      rxState.loading = true;
+      rxState.error = "";
+      rxState.searchMode = false;
+      if (!append) {
+        rxState.path = path || "/";
+        rxState.page = 1;
+        rxState.items = [];
+        rxState.readme = "";
+      }
+      $("btn-rx-clear").hidden = true;
+      rxRender();
+      try {
+        const data = await rxPost("/api/fs/list", {
+          path: rxState.path,
+          page,
+          per_page: rxState.perPage,
+          refresh,
+        });
+        const list = Array.isArray(data.content) ? data.content : [];
+        const mapped = list.map((x) => ({
+          name: x.name,
+          is_dir: !!x.is_dir,
+          size: x.size,
+          modified: x.modified,
+          sign: x.sign || "",
+          parentPath: rxState.path,
+          fullPath: rxJoinPath(rxState.path, x.name),
+        }));
+        rxState.items = append ? rxState.items.concat(mapped) : mapped;
+        rxState.total = Number(data.total || rxState.items.length) || 0;
+        rxState.page = page;
+        rxState.readme = data.readme || "";
+      } catch (err) {
+        rxState.error = err.message || String(err);
+      } finally {
+        rxState.loading = false;
+        rxRender();
+      }
+    }
+
+    async function rxGlobalSearch(keyword, page = 1, append = false) {
+      const kw = String(keyword || "").trim();
+      if (!kw) return rxLoadDir(rxState.path, 1, false);
+      rxState.loading = true;
+      rxState.error = "";
+      rxState.searchMode = true;
+      rxState.searchQuery = kw;
+      if (!append) {
+        rxState.page = 1;
+        rxState.items = [];
+      }
+      $("btn-rx-clear").hidden = false;
+      rxRender();
+      try {
+        const data = await rxPost("/api/fs/search", {
+          parent: "/",
+          keywords: kw,
+          scope: 0,
+          page,
+          per_page: rxState.perPage,
+        });
+        const list = Array.isArray(data.content) ? data.content : [];
+        const mapped = list.map((x) => {
+          const parentPath = rxNormParent(x.parent);
+          return {
+            name: x.name,
+            is_dir: !!x.is_dir,
+            size: x.size,
+            modified: x.modified || "",
+            sign: x.sign || "",
+            parentPath,
+            fullPath: rxJoinPath(parentPath, x.name),
+          };
+        });
+        rxState.items = append ? rxState.items.concat(mapped) : mapped;
+        rxState.total = Number(data.total || rxState.items.length) || 0;
+        rxState.page = page;
+      } catch (err) {
+        rxState.error = err.message || String(err);
+      } finally {
+        rxState.loading = false;
+        rxRender();
+      }
+    }
+
+    async function rxResolveFileUrl(fullPath, sign) {
+      try {
+        const info = await rxPost("/api/fs/get", { path: fullPath });
+        if (info.raw_url) return info.raw_url;
+        if (info.sign) return rxDirectUrl(fullPath, info.sign);
+      } catch {}
+      return sign ? rxDirectUrl(fullPath, sign) : `${RX_ORIGIN}/${rxEncodePath(fullPath)}`;
+    }
+
+    function rxRenderCrumbs() {
+      const wrap = $("rx-crumbs");
+      if (rxState.searchMode) {
+        wrap.innerHTML = `<button class="ef-chip" type="button" data-rx-path="/">根目录</button>`
+          + `<span class="rx-sep">/</span>`
+          + `<span class="ef-chip is-active">全站搜索：${esc(rxState.searchQuery)} <span class="n">${rxState.total}</span></span>`;
+        return;
+      }
+      const parts = rxState.path.split("/").filter(Boolean);
+      let html = `<button class="ef-chip${parts.length ? "" : " is-active"}" type="button" data-rx-path="/">根目录</button>`;
+      let acc = "";
+      parts.forEach((p, idx) => {
+        acc += "/" + p;
+        const isLast = idx === parts.length - 1;
+        html += `<span class="rx-sep">/</span>`
+          + `<button class="ef-chip${isLast ? " is-active" : ""}" type="button" data-rx-path="${esc(acc)}">${esc(p)}</button>`;
+      });
+      wrap.innerHTML = html;
+    }
+
+    function rxRender() {
+      rxRenderCrumbs();
+      const tbody = $("rx-tbody");
+      const empty = $("rx-empty");
+      const more = $("rx-more");
+      const kw = rxState.searchMode ? "" : rxState.localFilter.trim().toLowerCase();
+      const visible = rxState.items.filter((x) => !kw || x.name.toLowerCase().includes(kw));
+      visible.sort((a, b) => (b.is_dir - a.is_dir) || a.name.localeCompare(b.name, "zh-CN"));
+
+      if (rxState.loading && !rxState.items.length) {
+        tbody.innerHTML = "";
+        empty.hidden = false;
+        $("rx-empty-title").textContent = rxState.searchMode ? "正在全站检索资源…" : "正在读取资源目录…";
+        $("rx-empty-sub").textContent = "正在直连 rx.l1ght.xyz，返回后将在此列出文件清单。";
+        more.hidden = true;
+        return;
+      }
+      if (rxState.error) {
+        tbody.innerHTML = "";
+        empty.hidden = false;
+        $("rx-empty-title").textContent = "资源目录读取失败";
+        $("rx-empty-sub").textContent = `${rxState.error}。可点击上方“切换原站视图”或“新窗口打开”继续访问。`;
+        more.hidden = true;
+        return;
+      }
+      if (!visible.length) {
+        tbody.innerHTML = "";
+        empty.hidden = false;
+        $("rx-empty-title").textContent = rxState.searchMode ? "没有搜到匹配的文件" : "当前目录下没有匹配项";
+        $("rx-empty-sub").textContent = rxState.searchMode
+          ? "可以更换关键词再次检索，或点击“返回目录”查看原始路径。"
+          : "按回车键可在整个 RX 美化资源站执行全站搜索。";
+        more.hidden = true;
+      } else {
+        empty.hidden = true;
+        tbody.innerHTML = visible.map((x) => {
+          const idx = rxState.items.indexOf(x);
+          const webHref = `${RX_ORIGIN}/${rxEncodePath(x.fullPath)}`;
+          const tagCls = x.is_dir ? "ef-tag" : "ef-state";
+          if (x.is_dir) {
+            return `<tr class="row" data-rx-idx="${idx}">`
+              + `<td><div class="rx-name-cell"><span class="${tagCls}">${rxKindTag(x)}</span><div><div class="rx-dir-name">${esc(x.name)}</div>`
+              + (rxState.searchMode ? `<div class="rx-parent">${esc(x.parentPath)}</div>` : "")
+              + `</div></div></td>`
+              + `<td class="num"><span class="ef-field">—</span></td>`
+              + `<td class="col-rx-time"><span class="ef-field">${esc(rxFmtTime(x.modified))}</span></td>`
+              + `<td style="text-align:right"><button class="ef-btn small" type="button" data-rx-open="${idx}">打开目录</button></td>`
+              + `</tr>`;
+          }
+          const dHref = x.sign ? rxDirectUrl(x.fullPath, x.sign) : webHref;
+          return `<tr class="row" data-rx-idx="${idx}">`
+            + `<td><div class="rx-name-cell"><span class="${tagCls}">${rxKindTag(x)}</span><div><div>${esc(x.name)}</div>`
+            + (rxState.searchMode ? `<div class="rx-parent">${esc(x.parentPath)}</div>` : "")
+            + `</div></div></td>`
+            + `<td class="num"><span class="ef-field">${esc(rxFmtSize(x.size, false))}</span></td>`
+            + `<td class="col-rx-time"><span class="ef-field">${esc(rxFmtTime(x.modified))}</span></td>`
+            + `<td style="text-align:right"><div class="srv-actions">`
+            + (x.sign
+                ? `<a class="ef-btn small go" href="${esc(dHref)}" target="_blank" rel="noopener">下载</a>`
+                : `<button class="ef-btn small go" type="button" data-rx-dl="${idx}">下载</button>`)
+            + `<button class="ef-btn small" type="button" data-rx-copy="${idx}">复制</button>`
+            + `</div></td></tr>`;
+        }).join("");
+        more.hidden = rxState.items.length >= rxState.total;
+      }
+      rxRenderReadme(rxState.searchMode ? "" : rxState.readme);
+    }
+
+    $("rx-crumbs").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-rx-path]");
+      if (!btn) return;
+      $("rx-search").value = "";
+      rxState.localFilter = "";
+      rxLoadDir(btn.dataset.rxPath || "/");
+    });
+
+    $("rx-tbody").addEventListener("click", async (e) => {
+      const copyBtn = e.target.closest("[data-rx-copy]");
+      if (copyBtn) {
+        e.stopPropagation();
+        const item = rxState.items[Number(copyBtn.dataset.rxCopy)];
+        if (!item) return;
+        const url = await rxResolveFileUrl(item.fullPath, item.sign);
+        try { await navigator.clipboard.writeText(url); flashDone(copyBtn, "已复制"); toast("已复制下载直链"); }
+        catch { toast(url); }
+        return;
+      }
+      const dlBtn = e.target.closest("[data-rx-dl]");
+      if (dlBtn) {
+        e.stopPropagation();
+        const item = rxState.items[Number(dlBtn.dataset.rxDl)];
+        if (!item) return;
+        dlBtn.setAttribute("aria-busy", "true");
+        const url = await rxResolveFileUrl(item.fullPath, item.sign);
+        dlBtn.removeAttribute("aria-busy");
+        const a = document.createElement("a");
+        a.href = url;
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.click();
+        return;
+      }
+      if (e.target.closest("a")) return;
+      const openBtn = e.target.closest("[data-rx-open]");
+      const row = e.target.closest("tr[data-rx-idx]");
+      const idx = openBtn ? Number(openBtn.dataset.rxOpen) : (row ? Number(row.dataset.rxIdx) : -1);
+      const item = rxState.items[idx];
+      if (!item) return;
+      if (item.is_dir) {
+        $("rx-search").value = "";
+        rxState.localFilter = "";
+        rxLoadDir(item.fullPath);
+      } else if (item.sign) {
+        window.open(rxDirectUrl(item.fullPath, item.sign), "_blank", "noopener");
+      } else {
+        const url = await rxResolveFileUrl(item.fullPath, item.sign);
+        window.open(url, "_blank", "noopener");
+      }
+    });
+
+    $("rx-search").addEventListener("input", () => {
+      rxState.localFilter = $("rx-search").value;
+      if (!rxState.searchMode) rxRender();
+    });
+    $("rx-search").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        rxGlobalSearch($("rx-search").value);
+      }
+    });
+    $("btn-rx-search").onclick = () => rxGlobalSearch($("rx-search").value);
+    $("btn-rx-clear").onclick = () => {
+      $("rx-search").value = "";
+      rxState.localFilter = "";
+      rxLoadDir(rxState.path);
+    };
+    $("btn-rx-refresh").onclick = () => {
+      if (rxState.searchMode) rxGlobalSearch(rxState.searchQuery);
+      else rxLoadDir(rxState.path, 1, false, true);
+    };
+    $("btn-rx-more").onclick = () => {
+      const nextPage = rxState.page + 1;
+      if (rxState.searchMode) rxGlobalSearch(rxState.searchQuery, nextPage, true);
+      else rxLoadDir(rxState.path, nextPage, true);
+    };
+    $("btn-rx-mode").onclick = () => {
+      const toEmbed = rxState.mode === "native";
+      rxState.mode = toEmbed ? "embed" : "native";
+      $("rx-native").hidden = toEmbed;
+      $("rx-embed").hidden = !toEmbed;
+      $("btn-rx-mode").textContent = toEmbed ? "返回清爽列表" : "切换原站视图";
+      if (toEmbed) {
+        const frame = $("rx-frame");
+        if (!frame.dataset.loaded) {
+          frame.dataset.loaded = "1";
+          frame.src = RX_ORIGIN + "/";
+        }
+      }
+    };
+
+    /* ---------------- 主视图切换与快捷键 ---------------- */
+
+    function switchView(view, updateHash = true) {
+      const v = (view === "goc" || view === "rx") ? view : "servers";
+      $("view-servers").hidden = v !== "servers";
+      $("view-goc").hidden = v !== "goc";
+      $("view-rx").hidden = v !== "rx";
+      for (const k of ["servers", "goc", "rx"]) {
+        const tab = $("tab-" + k);
+        const active = k === v;
+        tab.setAttribute("aria-selected", String(active));
+        if (active) tab.setAttribute("aria-current", "page");
+        else tab.removeAttribute("aria-current");
+      }
+      if (v === "goc") {
+        const frame = $("goc-frame");
+        if (!frame.dataset.loaded) {
+          frame.dataset.loaded = "1";
+          frame.src = "./goc.html?embed=1";
+        }
+      } else if (v === "rx" && !rxState.inited) {
+        rxState.inited = true;
+        rxLoadSettings();
+        rxLoadDir("/");
+      }
+      if (updateHash && typeof history?.replaceState === "function") {
+        const targetHash = v === "servers" ? "" : "#" + v;
+        if ((location.hash || "") !== targetHash) {
+          history.replaceState(null, "", location.pathname + location.search + targetHash);
+        }
+      }
+    }
+
+    $("brand-home").onclick = (e) => { e.preventDefault(); switchView("servers"); };
+    $("tab-servers").onclick = (e) => { e.preventDefault(); switchView("servers"); };
+    $("tab-goc").onclick = (e) => { e.preventDefault(); switchView("goc"); };
+    $("tab-rx").onclick = (e) => { e.preventDefault(); switchView("rx"); };
+    $("btn-goc-back").onclick = () => switchView("servers");
+    $("btn-rx-back").onclick = () => switchView("servers");
+
+    window.addEventListener("message", (e) => {
+      if (e.origin !== location.origin) return;
+      const msg = e.data;
+      if (msg && msg.type === "neoprobe-goc-height" && typeof msg.height === "number" && msg.height > 200) {
+        $("goc-frame").style.height = Math.ceil(msg.height) + "px";
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "/" && !["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) {
+        if (!$("view-servers").hidden) {
+          e.preventDefault();
+          $("filter").focus();
+        } else if (!$("view-rx").hidden && !$("rx-native").hidden) {
+          e.preventDefault();
+          $("rx-search").focus();
+        }
+        return;
+      }
+      if (e.key === "Escape" && !$("view-servers").hidden && state.openKey) {
+        state.openKey = null;
+        render();
+      }
+    });
+
+    (function initOpenFromHash() {
+      const h = location.hash || "";
+      if (h === "#goc" || h.startsWith("#goc&")) { switchView("goc", false); return; }
+      if (h === "#rx" || h.startsWith("#rx&")) { switchView("rx", false); return; }
+      const m = /(?:^|#|&)open=([^&]+)/.exec(h);
+      if (m) { try { state.openKey = decodeURIComponent(m[1]); } catch {} }
+    })();
+
+    window.addEventListener("hashchange", () => {
+      const h = location.hash || "";
+      if (h === "#goc" || h.startsWith("#goc&")) switchView("goc", false);
+      else if (h === "#rx" || h.startsWith("#rx&")) switchView("rx", false);
+      else switchView("servers", false);
+    });
+
+    wireTheme();
+    wireDialogs();
+
+    fetchSnapshot(false);
+    fetchLiveRounds(true);
+    if (state.bridgeUrl) pollBridge(true);
+    setInterval(() => { if (!document.hidden && state.roundsAuto) fetchLiveRounds(false); }, 2000);
+    setInterval(() => { if (!document.hidden && state.bridgeUrl) pollBridge(false); }, 1000);
+    setInterval(() => {
+      if (document.hidden || state.bridgeOk) return;
+      fetchSnapshot(false);
+    }, 15000);
+    setInterval(tickCountdowns, 1000);
+  </script>
 </body>
 </html>
