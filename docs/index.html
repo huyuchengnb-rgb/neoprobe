@@ -1,11 +1,11 @@
 <!doctype html>
 <!--
   NeoProbe 在线网页版（GitHub Pages）
-  变体：自定义监控台（accent: yellow / paper: cool / cut: tight / ground: contours / density: standard / motion: calm）
+  变体：自定义监控台（accent: yellow / paper: cool / cut: tight / ground: contours / density: standard / motion: full）
   主视觉：服务器集群遥测带（在线/玩家/满员大数字看板 + 全服上座率柱图 + 采集源与本机桥接台账）
   页面类型：控制台（深色命令栏 + 集群概览 + 实时监控表 / GOC 奇术终端 / RX 美化资源站）
 -->
-<html lang="zh-CN" data-ef-accent="yellow" data-ef-paper="cool" data-ef-cut="tight" data-ef-ground="contours" data-ef-density="standard" data-ef-motion="calm">
+<html lang="zh-CN" data-ef-accent="yellow" data-ef-paper="cool" data-ef-cut="tight" data-ef-ground="contours" data-ef-density="standard" data-ef-motion="full">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -64,6 +64,11 @@
     }
     .ef-cmdbar nav a[role="tab"] {
       user-select: none;
+      transition: color 0.18s var(--ef-ease), background-color 0.18s var(--ef-ease);
+    }
+    .ef-cmdbar nav a[role="tab"]::after {
+      transition: transform 0.24s var(--ef-mech), opacity 0.18s var(--ef-ease);
+      transform-origin: left;
     }
     .ef-cmdbar nav a#tab-servers {
       padding-right: 2.35rem;
@@ -142,6 +147,30 @@
     }
     .cluster-figs b {
       font-size: clamp(1.9rem, 3vw, 2.55rem);
+      padding-inline: 0.08em;
+    }
+    .cluster-figs .fig-btn {
+      display: grid;
+      gap: 0.1rem;
+      align-content: start;
+      justify-items: start;
+      width: 100%;
+      padding: 0.12rem 0;
+      border: 0;
+      background: none;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+    .cluster-figs .fig-btn:focus-visible {
+      outline: 2px solid var(--ef-trace);
+      outline-offset: 2px;
+    }
+    .cluster-figs .fig-btn:is(:hover, :focus-visible) b,
+    .cluster-figs .fig-btn.is-active-filter b {
+      background-size: 100% 100%;
+      color: var(--ef-on-signal);
     }
     .cluster-sub {
       padding-top: 0.6rem;
@@ -163,6 +192,14 @@
     }
     .occ-bars > li {
       cursor: pointer;
+      transform-origin: bottom;
+      transition: height 0.28s var(--ef-mech), background-color 0.15s var(--ef-ease);
+    }
+    .occ-bars > li.is-over::before {
+      transition: transform 0.18s var(--ef-snap);
+    }
+    .occ-bars > li.is-over:is(:hover, .is-here)::before {
+      transform: translateY(-2px);
     }
     .occ-bars > li.is-offline {
       background: var(--ef-hatch);
@@ -270,6 +307,7 @@
       cursor: pointer;
       user-select: none;
       white-space: nowrap;
+      transition: color 0.15s var(--ef-ease), box-shadow 0.22s var(--ef-mech);
     }
     .srv-table th[data-sort]:hover,
     .srv-table th[data-sort].sorted {
@@ -280,11 +318,17 @@
     }
     .srv-table tbody tr.row {
       cursor: pointer;
-      transition: background-color 0.14s;
+      transition: background-color 0.14s var(--ef-ease), box-shadow 0.2s var(--ef-snap);
     }
     .srv-table tbody tr.row.open {
       background: var(--ef-paper);
       box-shadow: inset 4px 0 0 var(--ef-trace);
+    }
+    .srv-table tbody tr.row .srv-name-cell {
+      transition: transform 0.22s var(--ef-snap);
+    }
+    .srv-table tbody tr.row:is(:hover, .open) .srv-name-cell {
+      transform: translateX(5px);
     }
     .srv-table tbody tr.row.offline {
       color: var(--ef-ink-2);
@@ -294,6 +338,12 @@
     }
     .srv-table td {
       vertical-align: middle;
+    }
+    .filter-chips .ef-chip {
+      transition: background-color 0.2s var(--ef-mech), color 0.2s var(--ef-mech), border-color 0.16s var(--ef-ease), transform 0.14s var(--ef-snap);
+    }
+    .filter-chips .ef-chip:active {
+      transform: translateY(1px);
     }
 
     .srv-name-cell {
@@ -897,6 +947,61 @@
       color: var(--ef-ink);
     }
 
+    /* ---------- 机械动效补充（短促硬停、零回弹、支持减弱动效） ---------- */
+    @media (prefers-reduced-motion: no-preference) {
+      .view-enter {
+        animation: ef-shutter 320ms var(--ef-mech);
+      }
+      .detail-inner.is-opening {
+        animation: ef-power 280ms var(--ef-mech) backwards;
+      }
+      .detail-inner.is-closing {
+        animation: ef-shut 160ms var(--ef-mech) both;
+      }
+      .detail-inner.is-opening .dsec {
+        animation: ef-detail-in 260ms var(--ef-snap) backwards;
+        animation-delay: calc(var(--i, 0) * 45ms + 60ms);
+      }
+      .occ-bars > li.bar-rise {
+        animation: ef-bar-rise 360ms var(--ef-snap) backwards;
+        animation-delay: calc(var(--i, 0) * 45ms + 140ms);
+      }
+      .rx-table tbody tr.row .rx-name-cell {
+        transition: transform 0.22s var(--ef-snap);
+      }
+      .rx-table tbody tr.row:hover .rx-name-cell {
+        transform: translateX(5px);
+      }
+      .srv-table tbody tr.row.ef-in-come {
+        animation: ef-come 300ms var(--ef-snap) backwards;
+        animation-delay: calc(var(--i, 0) * 38ms);
+      }
+      .rx-table tbody tr.row.ef-in-come {
+        animation: ef-come 280ms var(--ef-snap) backwards;
+        animation-delay: calc(var(--i, 0) * 38ms);
+      }
+    }
+    @keyframes ef-bar-rise {
+      from {
+        transform: scaleY(0);
+        opacity: 0.25;
+      }
+      to {
+        transform: scaleY(1);
+        opacity: 1;
+      }
+    }
+    @keyframes ef-detail-in {
+      from {
+        opacity: 0;
+        transform: translateY(-6px);
+      }
+      to {
+        opacity: 1;
+        transform: none;
+      }
+    }
+
     /* ---------- 响应式（桌面 / 平板 / 375px 手机零横向溢出） ---------- */
     @media (max-width: 1420px) {
       .col-addr {
@@ -1026,7 +1131,7 @@
   </style>
 </head>
 <body class="ef ef-contours">
-  <div class="ef-tri" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="ef-tri ef-in-sweep" aria-hidden="true"><i></i><i></i><i></i></div>
 
   <header class="ef-cmdbar">
     <a class="brand" href="#servers" id="brand-home">
@@ -1058,20 +1163,26 @@
     <!-- ==================== 视图一：服务器监控控制台 ==================== -->
     <section id="view-servers">
       <div class="ef-head">
-        <h1>服务器集群 <small>// SERVERS</small></h1>
+        <h1 class="ef-in-drive">服务器集群 <small>// SERVERS</small></h1>
         <p>GitHub Actions 定时采集 A2S 状态，访客浏览器每 10 秒直连回合接口并在本地按秒倒计时。</p>
       </div>
 
       <div class="telemetry-band">
-        <section class="ef-panel cut-br">
+        <section class="ef-panel cut-br ef-in-power" style="--i:0">
           <h2>
             <span class="ef-pair"><span class="ef-eyebrow slash">CLUSTER</span><span>集群读数</span></span>
             <small class="ef-field" id="cluster-updated">等待快照</small>
           </h2>
           <div class="ef-figs cluster-figs">
-            <div><b id="s-online">0</b><span>在线服</span></div>
-            <div><b id="s-players">0</b><span>总玩家</span></div>
-            <div id="s-full-box"><b id="s-full">0</b><span>满员服</span></div>
+            <button class="fig-btn" id="fig-online" type="button" data-fx-host data-fig-filter="open" title="点击快速筛选有空位服务器">
+              <b id="s-online" data-fx>0</b><span>在线服</span>
+            </button>
+            <button class="fig-btn" id="fig-players" type="button" data-fx-host data-fig-filter="all" title="点击恢复全部并按人数排序">
+              <b id="s-players" data-fx>0</b><span>总玩家</span>
+            </button>
+            <button class="fig-btn" id="s-full-box" type="button" data-fx-host data-fig-filter="full" title="点击快速筛选满员服务器">
+              <b id="s-full" data-fx>0</b><span>满员服</span>
+            </button>
           </div>
           <ul class="ef-facts cluster-sub">
             <li class="ef-field">收录 <span id="s-total">0</span> 台</li>
@@ -1080,10 +1191,10 @@
           </ul>
         </section>
 
-        <section class="ef-panel occ-panel">
+        <section class="ef-panel occ-panel ef-in-power" style="--i:1" data-fx-host>
           <h2>
             <span class="ef-pair"><span class="ef-eyebrow slash">OCCUPANCY</span><span>上座率分布</span></span>
-            <small class="ef-field" id="occ-summary">0%</small>
+            <small class="ef-field" id="occ-summary" data-fx>0%</small>
           </h2>
           <div class="occ-wrap">
             <ol class="ef-bars occ-bars" id="occ-bars" aria-label="各服务器上座率柱图"></ol>
@@ -1094,7 +1205,7 @@
           </div>
         </section>
 
-        <section class="ef-panel cut-bl tab-right">
+        <section class="ef-panel cut-bl tab-right ef-in-power" style="--i:2">
           <h2>
             <span class="ef-pair"><span class="ef-eyebrow slash">UPLINK</span><span>采集与桥接</span></span>
             <small class="ef-field" id="uplink-tag">WEB</small>
@@ -1136,7 +1247,7 @@
         <button class="ef-btn small" id="btn-clear-filter" type="button" hidden>清除筛选</button>
       </div>
 
-      <section class="ef-panel table-panel">
+      <section class="ef-panel table-panel ef-in-power" style="--i:3">
         <div class="panel-head">
           <h2><span class="ef-pair"><span class="ef-eyebrow slash">NODES</span><span>服务器实时列表</span></span></h2>
           <span class="ef-field" id="list-summary">0 / 0 台</span>
@@ -1315,7 +1426,39 @@
 
   <script src="./assets/round-info.js?v=2"></script>
   <script type="module">
-    import { wireTheme, wireDialogs, closeDialog, toast as efToast, flashDone } from "./assets/fx.js";
+    import { wireTheme, wireDialogs, wireReadouts, scramble, closeDialog, toast as efToast, flashDone } from "./assets/fx.js";
+
+    const motionReduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const waitAnim = (el) => new Promise((done) => {
+      if (!el || motionReduced.matches) return done();
+      const anims = el.getAnimations({ subtree: true });
+      if (!anims.length) return done();
+      Promise.allSettled(anims.map((a) => a.finished)).then(() => done());
+    });
+    function playViewEnter(el) {
+      if (!el || motionReduced.matches) return;
+      el.classList.remove("view-enter");
+      void el.offsetWidth;
+      el.classList.add("view-enter");
+      const clear = () => el.classList.remove("view-enter");
+      el.addEventListener("animationend", clear, { once: true });
+      setTimeout(clear, 420);
+    }
+    function scrambleCluster(ms = 420) {
+      if (motionReduced.matches) return;
+      ["s-online", "s-players", "s-full", "occ-summary"].forEach((id, idx) => {
+        const el = $(id);
+        if (el) setTimeout(() => scramble(el, ms), idx * 45);
+      });
+    }
+
+    let firstClusterLoaded = false;
+    let animateRowsNext = true;
+    let animateBarsNext = true;
+    let justOpenedKey = null;
+    let prevQueueSig = "";
+    let rxAnimateNext = true;
+    let currentView = "servers";
 
     const DEFAULT_ROUNDS_API = "https://neomio.nigigasaki.live/status.php";
     const DEFAULT_BRIDGE_URL = "http://127.0.0.1:8777";
@@ -1575,7 +1718,7 @@
       return `<a class="ef-btn small go" href="steam://connect/${esc(key)}" data-act="join" data-key="${esc(key)}" title="通过 Steam 协议直连该服务器">进服</a>`;
     }
 
-    function rowHtml(s, idx) {
+    function rowHtml(s, idx, animate = false) {
       const i = s.info || {};
       const key = s.address;
       const online = s.state === "ok";
@@ -1597,8 +1740,10 @@
       const vacBadge = online && i.vac === 1 ? `<span class="ef-state">VAC</span>` : "";
 
       const latCls = rtt == null ? "" : (rtt >= 150 ? "is-high" : rtt >= 70 ? "is-mid" : "");
+      const rowAnimCls = animate ? " ef-in-come" : "";
+      const rowAnimStyle = animate ? ` style="--i:${Math.min(idx, 6)}"` : "";
 
-      return `<tr class="row ${online ? "" : "offline"} ${expanded ? "open" : ""}" data-key="${esc(key)}">
+      return `<tr class="row ${online ? "" : "offline"} ${expanded ? "open" : ""}${rowAnimCls}"${rowAnimStyle} data-key="${esc(key)}">
         <td class="col-name">
           <div class="srv-name-cell">
             <div class="srv-title-line">
@@ -1643,8 +1788,9 @@
       </tr>`;
     }
 
-    function detailHtml(s) {
+    function detailHtml(s, opening = false) {
       const i = s.info || {};
+      const openCls = opening ? " is-opening" : "";
       const players = Array.isArray(s.players) ? s.players : [];
       const rules = s.rules && typeof s.rules === "object" ? s.rules : {};
       const rf = state.ruleFilter.trim().toLowerCase();
@@ -1730,16 +1876,16 @@
       }
 
       return `<tr class="detail"><td colspan="9">
-        <div class="detail-inner">
+        <div class="detail-inner${openCls}">
           <div class="detail-col">
-            <div class="dsec">
+            <div class="dsec" style="--i:0">
               <div class="dsec-head">
                 <h4><span class="ef-eyebrow slash">ROUND</span><span>对局状态</span></h4>
               </div>
               ${roundBlock}
               ${window.roundDetailsHtml(gamemode(s), r)}
             </div>
-            <div class="dsec">
+            <div class="dsec" style="--i:1">
               <div class="dsec-head">
                 <h4><span class="ef-eyebrow slash">PLAYERS</span><span>在线玩家</span></h4>
                 <span class="ef-field">${players.length} 位</span>
@@ -1748,7 +1894,7 @@
             </div>
           </div>
           <div class="detail-col">
-            <div class="dsec">
+            <div class="dsec" style="--i:2">
               <div class="dsec-head">
                 <h4><span class="ef-eyebrow slash">RULES</span><span>服务器规则</span></h4>
                 <div style="display:flex;align-items:center;gap:0.5rem">
@@ -1801,6 +1947,8 @@
         $("occ-summary").textContent = "—";
         return;
       }
+      const rise = animateBarsNext;
+      animateBarsNext = false;
       let totalCur = 0;
       let totalCap = 0;
       wrap.innerHTML = state.servers.map((s, idx) => {
@@ -1818,8 +1966,9 @@
           !online ? "is-offline" : "",
           full ? "is-over" : "",
           here ? "is-here" : "",
+          rise ? "bar-rise" : "",
         ].filter(Boolean).join(" ");
-        return `<li class="${cls}" style="--v:${online ? Math.max(0.06, ratio).toFixed(3) : "0.18"}" title="${esc(tip)}">
+        return `<li class="${cls}" style="--v:${online ? Math.max(0.06, ratio).toFixed(3) : "0.18"};--i:${Math.min(idx, 8)}" title="${esc(tip)}">
           <button type="button" data-bar-addr="${esc(s.address)}" aria-label="${esc(tip)}"></button>
           <span>${esc(shortLabel(s, idx))}</span>
         </li>`;
@@ -1847,6 +1996,8 @@
       $("s-full").textContent = full.length;
       $("s-free").textContent = freeSlots;
       $("s-full-box").classList.toggle("is-alert", full.length > 0 && open.length === 0);
+      $("fig-online").classList.toggle("is-active-filter", state.quickFilter === "open");
+      $("s-full-box").classList.toggle("is-active-filter", state.quickFilter === "full");
 
       $("cnt-all").textContent = all.length;
       $("cnt-open").textContent = open.length;
@@ -1854,11 +2005,19 @@
       $("cnt-rounds").textContent = withRounds.length;
 
       renderOccupancyBars();
+      if (!firstClusterLoaded && all.length > 0) {
+        firstClusterLoaded = true;
+        scrambleCluster(520);
+      }
     }
 
     function render() {
       const scrolls = saveScrolls();
       const list = visibleServers();
+      const animateRows = animateRowsNext && list.length > 0;
+      if (list.length > 0) animateRowsNext = false;
+      const openingKey = justOpenedKey;
+      justOpenedKey = null;
       const hasQuery = $("filter").value.trim() !== "" || state.quickFilter !== "all";
       $("btn-clear-filter").hidden = !hasQuery;
       $("empty").hidden = list.length > 0;
@@ -1867,7 +2026,7 @@
         ? "清除筛选条件即可重新显示全部收录的服务器。"
         : "服务器状态快照加载完成后将在此列出全部节点，也可以点击“立即刷新”重试。";
       $("list-summary").textContent = `${list.length} / ${state.servers.length} 台`;
-      $("tbody").innerHTML = list.map((x, idx) => rowHtml(x, idx) + (state.openKey === x.address ? detailHtml(x) : "")).join("");
+      $("tbody").innerHTML = list.map((x, idx) => rowHtml(x, idx, animateRows) + (state.openKey === x.address ? detailHtml(x, openingKey === x.address) : "")).join("");
       $("sort-compact").value = state.sortKey;
       $("th-lat").textContent = (state.bridgeOk ? "本机延迟" : "节点延迟") +
         (state.sortKey === "rtt" ? (state.sortDir > 0 ? " ▲" : " ▼") : "");
@@ -2010,7 +2169,14 @@
     function renderQueue() {
       const el = $("queue-banner");
       const q = state.queue;
-      if (!q) { el.hidden = true; el.innerHTML = ""; return; }
+      if (!q) {
+        prevQueueSig = "";
+        if (!el.classList.contains("ef-out-wipe")) {
+          el.hidden = true;
+          el.innerHTML = "";
+        }
+        return;
+      }
 
       const name = q.label && q.label !== q.address ? `${q.label} / ` : "";
       const people = q.players != null ? `${q.players}/${q.max_players ?? "?"}` : "—";
@@ -2018,9 +2184,13 @@
       const modeTag = q.mode === "bridge"
         ? (q.interval ? `本机 UDP / 每 ${q.interval} 秒` : "本机 UDP")
         : "网页守候 / 快照轮询";
+      const sig = `${q.active ? "A" : "I"}:${q.status}:${q.address}`;
+      const wipe = sig !== prevQueueSig || el.hidden ? " ef-in-wipe" : "";
+      prevQueueSig = sig;
+      el.classList.remove("ef-out-wipe");
 
       if (q.active) {
-        el.className = "queue-banner ef-in-wipe";
+        el.className = "queue-banner" + wipe;
         el.hidden = false;
         el.innerHTML = `
           <div class="qb-top">
@@ -2047,7 +2217,7 @@
       }
 
       if (q.status === "launched") {
-        el.className = "queue-banner is-launched";
+        el.className = "queue-banner is-launched" + wipe;
         el.hidden = false;
         el.innerHTML = `
           <div class="qb-top">
@@ -2066,7 +2236,7 @@
         const meta = q.status === "failed"
           ? esc(q.message || "挤服失败")
           : `等了 ${fmtSec(elapsed)} │ 探测 ${q.attempts || 0} 次`;
-        el.className = "queue-banner is-ended";
+        el.className = "queue-banner is-ended" + wipe;
         el.hidden = false;
         el.innerHTML = `
           <div class="qb-top">
@@ -2362,19 +2532,46 @@
 
     function setQuickFilter(val) {
       state.quickFilter = val;
+      animateRowsNext = true;
       document.querySelectorAll("[data-quick]").forEach((btn) => {
         const active = btn.dataset.quick === val;
         btn.classList.toggle("is-active", active);
         btn.setAttribute("aria-pressed", String(active));
       });
+      $("fig-online").classList.toggle("is-active-filter", val === "open");
+      $("s-full-box").classList.toggle("is-active-filter", val === "full");
       render();
     }
 
     document.querySelectorAll("[data-quick]").forEach((btn) => {
       btn.addEventListener("click", () => setQuickFilter(btn.dataset.quick));
     });
+    document.querySelectorAll("[data-fig-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const target = btn.dataset.figFilter;
+        if (target === "all") {
+          state.sortKey = "players";
+          state.sortDir = -1;
+          setQuickFilter("all");
+        } else {
+          setQuickFilter(state.quickFilter === target ? "all" : target);
+        }
+      });
+    });
 
-    $("occ-bars").addEventListener("click", (e) => {
+    async function closeOpenDetail() {
+      if (!state.openKey) return;
+      const inner = $("tbody").querySelector("tr.detail .detail-inner");
+      if (inner && !motionReduced.matches) {
+        inner.classList.remove("is-opening");
+        inner.classList.add("is-closing");
+        await waitAnim(inner);
+      }
+      state.openKey = null;
+      render();
+    }
+
+    $("occ-bars").addEventListener("click", async (e) => {
       const btn = e.target.closest("[data-bar-addr]");
       if (!btn) return;
       const addr = btn.dataset.barAddr;
@@ -2387,20 +2584,26 @@
           b.classList.toggle("is-active", active);
           b.setAttribute("aria-pressed", String(active));
         });
+        $("fig-online").classList.remove("is-active-filter");
+        $("s-full-box").classList.remove("is-active-filter");
       }
-      state.openKey = state.openKey === addr ? null : addr;
+      if (state.openKey === addr) {
+        await closeOpenDetail();
+        return;
+      }
+      state.openKey = addr;
+      justOpenedKey = addr;
       state.ruleFilter = "";
       render();
-      if (state.openKey) {
-        if (state.bridgeOk) ensureBridgeDetail(addr);
-        const row = $("tbody").querySelector(`tr.row[data-key="${CSS.escape(addr)}"]`);
-        row?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" });
-      }
+      if (state.bridgeOk) ensureBridgeDetail(addr);
+      const row = $("tbody").querySelector(`tr.row[data-key="${CSS.escape(addr)}"]`);
+      row?.scrollIntoView({ behavior: motionReduced.matches ? "auto" : "smooth", block: "nearest" });
     });
 
     $("sort-compact").onchange = () => {
       state.sortKey = $("sort-compact").value;
       state.sortDir = state.sortKey === "players" ? -1 : 1;
+      animateRowsNext = true;
       render();
     };
 
@@ -2409,6 +2612,7 @@
         const k = th.dataset.sort;
         if (state.sortKey === k) state.sortDir *= -1;
         else { state.sortKey = k; state.sortDir = k === "players" ? -1 : 1; }
+        animateRowsNext = true;
         render();
       };
     });
@@ -2449,8 +2653,9 @@
       const row = e.target.closest("tr.row");
       if (!row) return;
       const key = row.dataset.key;
-      if (state.openKey === key) { state.openKey = null; render(); return; }
+      if (state.openKey === key) { await closeOpenDetail(); return; }
       state.openKey = key;
+      justOpenedKey = key;
       state.ruleFilter = "";
       render();
       if (state.bridgeOk) ensureBridgeDetail(key);
@@ -2459,6 +2664,8 @@
     $("btn-refresh").onclick = async () => {
       const btn = $("btn-refresh");
       btn.setAttribute("aria-busy", "true");
+      animateRowsNext = true;
+      animateBarsNext = true;
       try {
         if (state.bridgeOk && state.bridgeUrl) {
           await fetch(`${state.bridgeUrl.replace(/\/+$/, "")}/api/refresh`, {
@@ -2471,6 +2678,7 @@
           checkWebQueueOnSnapshot();
           toast("已刷新快照与回合数据");
         }
+        scrambleCluster(360);
         flashDone(btn, "已刷新");
       } finally {
         btn.removeAttribute("aria-busy");
@@ -2520,6 +2728,11 @@
         stopQueue();
       } else if (act === "queue-dismiss") {
         const wasBridge = state.queue && state.queue.mode === "bridge";
+        const banner = $("queue-banner");
+        banner.classList.remove("ef-in-wipe");
+        banner.classList.add("ef-out-wipe");
+        await waitAnim(banner);
+        banner.classList.remove("ef-out-wipe");
         state.queue = null;
         renderQueue();
         render();
@@ -2646,7 +2859,14 @@
         }).join("");
       });
       box.innerHTML = `<div>${htmlLines.join("<br>")}</div>`;
-      box.hidden = false;
+      if (box.hidden) {
+        box.hidden = false;
+        box.classList.remove("ef-in-wipe");
+        void box.offsetWidth;
+        box.classList.add("ef-in-wipe");
+      } else {
+        box.hidden = false;
+      }
     }
 
     async function rxPost(endpoint, payload) {
@@ -2709,6 +2929,7 @@
         rxState.error = err.message || String(err);
       } finally {
         rxState.loading = false;
+        rxAnimateNext = true;
         rxRender();
       }
     }
@@ -2754,6 +2975,7 @@
         rxState.error = err.message || String(err);
       } finally {
         rxState.loading = false;
+        rxAnimateNext = true;
         rxRender();
       }
     }
@@ -2822,12 +3044,16 @@
         more.hidden = true;
       } else {
         empty.hidden = true;
-        tbody.innerHTML = visible.map((x) => {
+        const rxAnim = rxAnimateNext;
+        rxAnimateNext = false;
+        tbody.innerHTML = visible.map((x, rowPos) => {
           const idx = rxState.items.indexOf(x);
           const webHref = `${RX_ORIGIN}/${rxEncodePath(x.fullPath)}`;
           const tagCls = x.is_dir ? "ef-tag" : "ef-state";
+          const animCls = rxAnim ? " ef-in-come" : "";
+          const animStyle = rxAnim ? ` style="--i:${Math.min(rowPos, 7)}"` : "";
           if (x.is_dir) {
-            return `<tr class="row" data-rx-idx="${idx}">`
+            return `<tr class="row${animCls}"${animStyle} data-rx-idx="${idx}">`
               + `<td><div class="rx-name-cell"><span class="${tagCls}">${rxKindTag(x)}</span><div><div class="rx-dir-name">${esc(x.name)}</div>`
               + (rxState.searchMode ? `<div class="rx-parent">${esc(x.parentPath)}</div>` : "")
               + `</div></div></td>`
@@ -2837,7 +3063,7 @@
               + `</tr>`;
           }
           const dHref = x.sign ? rxDirectUrl(x.fullPath, x.sign) : webHref;
-          return `<tr class="row" data-rx-idx="${idx}">`
+          return `<tr class="row${animCls}"${animStyle} data-rx-idx="${idx}">`
             + `<td><div class="rx-name-cell"><span class="${tagCls}">${rxKindTag(x)}</span><div><div>${esc(x.name)}</div>`
             + (rxState.searchMode ? `<div class="rx-parent">${esc(x.parentPath)}</div>` : "")
             + `</div></div></td>`
@@ -2938,6 +3164,7 @@
       $("rx-native").hidden = toEmbed;
       $("rx-embed").hidden = !toEmbed;
       $("btn-rx-mode").textContent = toEmbed ? "返回清爽列表" : "切换原站视图";
+      playViewEnter(toEmbed ? $("rx-embed") : $("rx-native"));
       if (toEmbed) {
         const frame = $("rx-frame");
         if (!frame.dataset.loaded) {
@@ -2951,9 +3178,14 @@
 
     function switchView(view, updateHash = true) {
       const v = (view === "goc" || view === "rx") ? view : "servers";
+      const changed = v !== currentView;
+      currentView = v;
       $("view-servers").hidden = v !== "servers";
       $("view-goc").hidden = v !== "goc";
       $("view-rx").hidden = v !== "rx";
+      if (changed && updateHash) {
+        playViewEnter($("view-" + v));
+      }
       for (const k of ["servers", "goc", "rx"]) {
         const tab = $("tab-" + k);
         const active = k === v;
@@ -2977,6 +3209,9 @@
         if ((location.hash || "") !== targetHash) {
           history.replaceState(null, "", location.pathname + location.search + targetHash);
         }
+      }
+      if (updateHash && window.scrollY > 0) {
+        window.scrollTo({ top: 0, behavior: "auto" });
       }
     }
 
@@ -3007,8 +3242,7 @@
         return;
       }
       if (e.key === "Escape" && !$("view-servers").hidden && state.openKey) {
-        state.openKey = null;
-        render();
+        closeOpenDetail();
       }
     });
 
@@ -3029,6 +3263,7 @@
 
     wireTheme();
     wireDialogs();
+    wireReadouts();
 
     fetchSnapshot(false);
     fetchLiveRounds(true);
