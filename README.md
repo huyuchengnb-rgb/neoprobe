@@ -45,7 +45,7 @@
 
 ### 在网页控制本机实时挤服
 
-在本机运行以下命令，然后打开[网页版](https://s0yor1n.cv/)，选择 **本机桥接 → 连接并同步**。只看网页估算时无需运行此命令。
+在程序所在目录执行以下命令。单独下载 EXE 的用户请将命令中的文件名换成 `rxsend.exe`。然后打开[网页版](https://s0yor1n.cv/)，选择 **本机桥接 → 连接并同步**。只看网页估算时无需运行此命令。
 
 ```powershell
 .\rxsend整合工具.exe --serve --cors-origin https://s0yor1n.cv
@@ -57,8 +57,8 @@
 
 ### 1. Windows 桌面软件版（推荐日常使用）
 
-1. 前往 [GitHub Releases](https://github.com/huyuchengnb-rgb/neoprobe/releases/latest) 下载 `rxsend整合工具.exe`（或 `rxsend整合工具-1.12.0-win64.zip` 解压）。
-2. 双击 `rxsend整合工具.exe` 直接弹出原生桌面窗口（源码环境下双击 `start.cmd` 等效于 `python -m neoprobe --desktop`）。
+1. 前往 [GitHub Releases](https://github.com/huyuchengnb-rgb/neoprobe/releases/latest) 下载并解压 **Windows 完整包**（`rxsend-1.12.0-win64.zip`）。
+2. 双击 `rxsend整合工具.exe`。也可以单独下载并双击 `rxsend.exe`，两个文件的内容相同。
 3. 关闭窗口即完全退出，后台不驻留进程；重复双击会自动激活已打开的窗口。
 
 ### 2. Python 源码与 CLI 命令行
@@ -325,7 +325,7 @@ python tools/release.py            # 一键产出全套成品：exe + pyz + 使�
 python tools/release.py --pyz-only # 未安装 PyInstaller 的环境下仅生成 .pyz
 ```
 
-产物统一输出在 `dist/` 目录：
+构建产物保存在 `dist/` 目录。GitHub 下载项使用短文件名 `rxsend.exe`、`rxsend.pyz` 和 `rxsend-1.12.0-win64.zip`，压缩包内保留完整中文名。
 
 | 产物文件 | `v1.12.0` 体积 | 说明 |
 | --- | --- | --- |
