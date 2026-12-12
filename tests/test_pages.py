@@ -6,11 +6,13 @@ import http.client
 import json
 import tempfile
 import threading
+import time
 import unittest
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import patch
 
-from neoprobe import a2s, rounds, server
+from neoprobe import a2s, manager, rounds, server
 from tools import build_pages
 
 
@@ -107,6 +109,91 @@ class CollectSnapshotTest(unittest.TestCase):
             self.assertEqual(loaded["schema_version"], 1)
 
 
+class LocalLatencyTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.m = manager.QueryManager(Path(folder.name), rounds_enabled=False)
+        self.addCleanup(self.m.stop)
+        self.m._game_cache = (time.time(), {})
+        self.public = build_pages.PUBLIC_SERVERS[0]["address"]
+        for address in [self.public, "127.0.0.1:27015"]:
+            entry = manager.Entry(address, "private label")
+            entry.rtt_ms = 23.4
+            entry.checked_at = time.time()
+            entry.state = "ok"
+            entry.history.append([1, 20, 23.4])
+            self.m._entries[entry.key] = entry
+
+    def test_desktop_first_start_preserves_existing_lists(self):
+        with tempfile.TemporaryDirectory() as folder:
+            m = manager.QueryManager(Path(folder))
+            try:
+                m.seed_desktop()
+                self.assertEqual(m.counts(), (0, len(build_pages.PUBLIC_SERVERS)))
+                m.clear()
+                m.seed_desktop()
+                self.assertEqual(m.counts(), (0, 0))
+            finally:
+                m.stop()
+
+    def test_only_fresh_public_samples(self):
+        self.assertEqual(self.m.public_latency(), {
+            "source": "neoprobe-a2s", "rtt": {self.public: 23.4}, "paused": False,
+        })
+        self.m._entries[self.public].checked_at -= 300
+        self.assertEqual(self.m.public_latency()["rtt"], {})
+        self.assertEqual(self.m.counts(), (2, 2))
+
+    def test_public_catalog_does_not_publish_restricted_servers(self):
+        private = "127.0.0.1:27015"
+        public = "192.0.2.1:27015"
+        catalog = [{"address": private, "visible_to": ["user"]}, {"address": public}]
+        with patch.object(rounds, "fetch_catalog", return_value=(catalog, None)), \
+                patch.object(self.m, "refresh") as refresh:
+            self.m._sync_catalog()
+            refresh.assert_called_once_with([public])
+        self.assertIn(public, self.m._public_keys)
+        self.assertNotIn(private, self.m._public_keys)
+
+    def test_latency_service_is_read_only_and_origin_limited(self):
+        httpd = server.create_latency_server(self.m, 0)
+        self.addCleanup(httpd.server_close)
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        self.addCleanup(httpd.shutdown)
+        origin = "https://huyuchengnb-rgb.github.io"
+        def request(method="GET", path="/api/latency", site=origin):
+            conn = http.client.HTTPConnection("127.0.0.1", httpd.server_port, timeout=3)
+            try:
+                conn.request(method, path, headers={"Origin": site})
+                resp = conn.getresponse()
+                return resp.status, resp.headers, resp.read()
+            finally:
+                conn.close()
+        with patch.object(self.m, "refresh") as refresh:
+            code, headers, body = request()
+            self.assertEqual(code, 200)
+            self.assertEqual(headers["Access-Control-Allow-Origin"], origin)
+            self.assertEqual(json.loads(body)["rtt"], {self.public: 23.4})
+            self.assertNotIn(b"private", body)
+            self.assertEqual(request("OPTIONS")[0], 204)
+            self.assertEqual(request(path="/api/state")[0], 403)
+            self.assertEqual(request(site="https://evil.example")[0], 403)
+            self.assertEqual(request("POST", "/api/queue")[0], 501)
+            refresh.assert_not_called()
+
+    def test_panel_cache_retains_default_history_and_invalidates(self):
+        api = server.Api(self.m)
+        panel = json.loads(api.state_bytes(panel=True))
+        self.assertNotIn("history", panel["servers"][0])
+        self.assertIn("history", json.loads(api.state_bytes())["servers"][0])
+        since = panel["revision"]
+        self.assertTrue(json.loads(api.state_bytes(panel=True, since=since))["unchanged"])
+        self.assertNotIn("unchanged", json.loads(server.Api(self.m).state_bytes(panel=True, since=since)))
+        self.m.clear()
+        self.assertEqual(json.loads(api.state_bytes(panel=True, since=since))["servers"], [])
+
+
 class _DummyManager:
     def stamp(self):
         return (1, 0, (0, 0), 0)
@@ -188,6 +275,15 @@ class LocalWebIntegrationTest(unittest.TestCase):
             self.assertEqual(r_mp3.getheader("Accept-Ranges"), "bytes")
             self.assertTrue((r_mp3.getheader("Content-Range") or "").startswith("bytes 0-15/"))
             self.assertEqual(len(chunk), 16)
+
+            conn.request("HEAD", "/assets/goc-yuai.mp3", headers={"Range": "bytes=-8"})
+            r_head = conn.getresponse()
+            self.assertEqual(r_head.status, 206)
+            self.assertEqual(r_head.getheader("Content-Length"), "8")
+            self.assertEqual(r_head.read(), b"")
+
+            conn.request("GET", "/assets/goc-yuai.mp3", headers={"Range": "bytes=1-66536"})
+            self.assertEqual(conn.getresponse().read(), (server.WEB_DIR / "assets/goc-yuai.mp3").read_bytes()[1:66537])
 
             conn.request("GET", "/assets/../server.py")
             r_bad = conn.getresponse()

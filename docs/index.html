@@ -1213,7 +1213,7 @@
           <ul class="ef-ledger uplink-ledger">
             <li><span>A2S 状态源</span><span class="ef-field" id="snap-text">快照加载中…</span></li>
             <li><span>回合接口</span><span class="ef-field" id="rounds-text">回合直连中…</span></li>
-            <li><span>本机桥接</span><span class="ef-field" id="bridge-text">未连接</span></li>
+            <li><span>本机桥接</span><span class="ef-field" id="bridge-text" title="请运行 v1.11.0 或更新版，允许浏览器访问本地网络，然后点击立即刷新。">正在检测桌面版</span></li>
           </ul>
           <div class="uplink-acts">
             <button class="ef-btn small go" id="btn-refresh" type="button">立即刷新</button>
@@ -1260,7 +1260,7 @@
                 <th class="col-map" data-sort="map">地图</th>
                 <th class="col-round" data-sort="rounds">回合 / 剩余</th>
                 <th class="num" data-sort="players">人数</th>
-                <th class="num col-lat" id="th-lat" data-sort="rtt" title="未桥接时显示 GitHub Actions 采集节点延迟">节点延迟</th>
+                <th class="num col-lat" id="th-lat" data-sort="rtt" title="本机到游戏服的 A2S 往返耗时。请打开新版桌面端并允许本地网络访问。">本机延迟</th>
                 <th class="col-mode" data-sort="mode">游戏 / 回合模式</th>
                 <th class="col-events">战局事件</th>
                 <th class="col-addr" data-sort="address">地址</th>
@@ -1279,7 +1279,7 @@
       </section>
 
       <p class="ef-notice page-notice" data-flag="挤服说明">
-        <span>未连接本机桥接时，点击满员服务器的“挤服”会以网页守候模式轮询快照（约每 5 分钟一轮），空位出现时自动响铃、发送桌面通知并拉起 <code>steam://connect</code>；若本机运行 <code>NeoProbe.exe --serve --cors-origin https://huyuchengnb-rgb.github.io</code> 并点上方“本机桥接”，网页即可接管本机做 3 秒实时 UDP 抢位。</span>
+        <span>打开新版 NeoProbe 桌面端并允许浏览器访问本地网络，即可自动显示本机延迟。“—”表示暂无本机测量。网页守候使用站点快照，实时挤服请点“本机桥接”。</span>
       </p>
     </section>
 
@@ -1367,8 +1367,8 @@
   <dialog id="dlg-bridge" class="ef-dialog">
     <div class="ef-panel cut-br">
       <span class="ef-eyebrow slash">LOCAL BRIDGE</span>
-      <h2>连接本机 NeoProbe（3 秒实时 UDP 挤服）</h2>
-      <p>浏览器本身无法直发 UDP 数据包。在本机带跨域白名单启动 NeoProbe 后，网页即可实时读取本机 A2S 延迟并驱动本机 3 秒挤服：</p>
+      <h2>连接本机 NeoProbe（1 秒实时 UDP 挤服）</h2>
+      <p>只看延迟时，打开新版桌面端即可。浏览器若提示访问本地网络，请点允许。若要用网页控制实时挤服，请另行运行以下命令，再点击“连接并同步”。</p>
       <div class="cmd-box">
         <code id="bridge-cmd">NeoProbe.exe --serve --cors-origin https://huyuchengnb-rgb.github.io</code>
         <button class="ef-btn small" id="btn-copy-bridge-cmd" type="button">复制</button>
@@ -1414,19 +1414,20 @@
       <ul class="about-list">
         <li><b>回合阶段与倒计时</b>：浏览器每 10 秒直连 <code>status.php</code>，按时间差补偿后在本地按秒递减；未上报的服务器如实显示暂无回合数据。</li>
         <li><b>服务器在线 / 玩家 / 规则</b>：由 GitHub Actions 定时运行 A2S UDP 查询并发布到 <code>data/state.json</code>（约每 5–15 分钟更新）。</li>
-        <li><b>一键进服与挤服</b>：通过 <code>steam://connect/ip:port</code> 拉起本机 Steam；满员服务器支持纯网页守候或连接本机桥接实现 3 秒 UDP 抢位。</li>
-        <li><b>Windows 独立桌面版</b>：免安装单文件 <code>NeoProbe.exe</code> 提供原生桌面窗口、真实本机 RTT、3 秒 UDP 挤服、本机 Steam VIP 查询及离线 GOC BGM。</li>
+        <li><b>一键进服与挤服</b>：通过 <code>steam://connect/ip:port</code> 拉起本机 Steam；满员服务器支持纯网页守候或连接本机桥接实现 1 秒 UDP 抢位。</li>
+        <li><b>Windows 独立桌面版</b>：免安装单文件 <code>NeoProbe.exe</code> 提供原生桌面窗口、真实本机 RTT、1 秒 UDP 挤服、本机 Steam VIP 查询及离线 GOC BGM。</li>
       </ul>
       <div class="ef-actions">
-        <a class="ef-btn small" href="https://github.com/huyuchengnb-rgb/neoprobe/releases/latest" target="_blank" rel="noopener">前往下载桌面版</a>
+        <a class="ef-btn small" href="https://github.com/huyuchengnb-rgb/neoprobe/releases/latest" target="_blank" rel="noopener">下载桌面版 v1.11.0</a>
         <button class="ef-btn small go" id="dlg-about-ok" type="button" data-close>知道了</button>
       </div>
     </div>
   </dialog>
 
   <script src="./assets/round-info.js?v=2"></script>
+  <script src="./assets/local-latency.js?v=1"></script>
   <script type="module">
-    import { wireTheme, wireDialogs, wireReadouts, scramble, closeDialog, toast as efToast, flashDone } from "./assets/fx.js";
+    import { patchRows, wireTheme, wireDialogs, wireReadouts, scramble, closeDialog, toast as efToast, flashDone } from "./assets/fx.js?v=2";
 
     const motionReduced = matchMedia("(prefers-reduced-motion: reduce)");
     const waitAnim = (el) => new Promise((done) => {
@@ -1497,7 +1498,7 @@
       roundsAuto: true,
       backoffSec: 0,
       nextRoundsAt: 0,
-      bridgeUrl: localStorage.getItem(BRIDGE_URL_KEY) || "",
+      bridgeUrl: (localStorage.getItem(BRIDGE_URL_KEY) || "").replace(/\/+$/, ""),
       bridgeOk: false,
       bridgeError: "",
       bridgeRev: null,
@@ -1658,6 +1659,27 @@
       </div></td>`;
     }
 
+    function localBridge() {
+      if (!state.bridgeOk) return false;
+      try {
+        return ["localhost", "127.0.0.1", "[::1]"].includes(new URL(state.bridgeUrl).hostname);
+      } catch { return false; }
+    }
+
+    function localRtt(s) {
+      if (!localBridge()) return window.localLatency.get(s.address);
+      const age = Date.now() / 1000 - s.checked_at;
+      return Number.isFinite(s.rtt_ms) && s.rtt_ms >= 0 && age >= 0 && age <= state.rttTtl
+        ? Math.round(s.rtt_ms) : null;
+    }
+
+    function pollLatency(force = false) {
+      if (localBridge()) return;
+      return window.localLatency.poll(() => {
+        if (!localBridge()) { renderChips(); render(); }
+      }, force);
+    }
+
     function sortVal(s, key) {
       const i = s.info || {};
       const r = roundFor(s);
@@ -1666,7 +1688,7 @@
         case "map": return (i.map || "").toLowerCase();
         case "rounds": return r && r.rounds_left != null ? r.rounds_left : -1;
         case "players": return i.players ?? -1;
-        case "rtt": return s.rtt_ms ?? 9e9;
+        case "rtt": return localRtt(s);
         case "mode": return gamemode(s).toLowerCase();
         case "address": return s.address.toLowerCase();
         default: return 0;
@@ -1694,6 +1716,7 @@
       const k = state.sortKey, d = state.sortDir;
       list.sort((a, b) => {
         const va = sortVal(a, k), vb = sortVal(b, k);
+        if (k === "rtt" && (va == null || vb == null)) return (va == null) - (vb == null);
         if (va < vb) return -1 * d;
         if (va > vb) return 1 * d;
         return a.address.localeCompare(b.address);
@@ -1726,7 +1749,7 @@
       const max = i.max_players ?? 0;
       const ratio = max > 0 ? Math.min(1, players / max) : 0;
       const full = isServerFull(s);
-      const rtt = s.rtt_ms;
+      const rtt = localRtt(s);
       const title = i.name || s.label || s.address;
       const mode = gamemode(s);
       const round = roundFor(s);
@@ -1766,7 +1789,7 @@
           </div>
         </td>
         <td class="num col-lat">
-          <span class="compact-label">${state.bridgeOk ? "本机延迟" : "节点延迟"}</span>
+          <span class="compact-label">本机延迟</span>
           <span class="lat-val ${latCls}">${rtt != null ? Math.round(rtt) + " ms" : "—"}</span>
         </td>
         <td class="col-mode">
@@ -1940,10 +1963,11 @@
       }
     }
 
+    let lastBars = "";
     function renderOccupancyBars() {
       const wrap = $("occ-bars");
       if (!state.servers.length) {
-        wrap.innerHTML = "";
+        lastBars = wrap.innerHTML = "";
         $("occ-summary").textContent = "—";
         return;
       }
@@ -1951,7 +1975,7 @@
       animateBarsNext = false;
       let totalCur = 0;
       let totalCap = 0;
-      wrap.innerHTML = state.servers.map((s, idx) => {
+      const bars = state.servers.map((s, idx) => {
         const i = s.info || {};
         const online = s.state === "ok";
         const cur = online ? (i.players || 0) : 0;
@@ -1973,6 +1997,7 @@
           <span>${esc(shortLabel(s, idx))}</span>
         </li>`;
       }).join("");
+      if (bars !== lastBars) wrap.innerHTML = lastBars = bars;
       const avgPct = totalCap > 0 ? Math.round((totalCur / totalCap) * 100) : 0;
       $("occ-summary").textContent = `${totalCur} / ${totalCap} (${avgPct}%)`;
     }
@@ -2004,7 +2029,6 @@
       $("cnt-full").textContent = full.length;
       $("cnt-rounds").textContent = withRounds.length;
 
-      renderOccupancyBars();
       if (!firstClusterLoaded && all.length > 0) {
         firstClusterLoaded = true;
         scrambleCluster(520);
@@ -2026,9 +2050,9 @@
         ? "清除筛选条件即可重新显示全部收录的服务器。"
         : "服务器状态快照加载完成后将在此列出全部节点，也可以点击“立即刷新”重试。";
       $("list-summary").textContent = `${list.length} / ${state.servers.length} 台`;
-      $("tbody").innerHTML = list.map((x, idx) => rowHtml(x, idx, animateRows) + (state.openKey === x.address ? detailHtml(x, openingKey === x.address) : "")).join("");
+      patchRows($("tbody"), list, rowHtml, detailHtml, state.openKey, openingKey, animateRows);
       $("sort-compact").value = state.sortKey;
-      $("th-lat").textContent = (state.bridgeOk ? "本机延迟" : "节点延迟") +
+      $("th-lat").textContent = "本机延迟" +
         (state.sortKey === "rtt" ? (state.sortDir > 0 ? " ▲" : " ▼") : "");
       restoreScrolls(scrolls);
       tickCountdowns();
@@ -2046,10 +2070,10 @@
       const bEl = $("bridge-text");
       if (!state.bridgeUrl) {
         bEl.className = "ef-field";
-        bEl.textContent = "未连接";
+        bEl.textContent = window.localLatency.status;
       } else if (state.bridgeOk) {
         bEl.className = "ef-field warn";
-        bEl.textContent = "已连接（本机 UDP）";
+        bEl.textContent = localBridge() ? "已连接（本机 UDP）" : "已连接自建服务";
       } else {
         bEl.className = "ef-field warn";
         bEl.textContent = state.bridgeError || "重连中";
@@ -2058,7 +2082,7 @@
       const sEl = $("snap-text");
       if (state.bridgeOk) {
         sEl.className = "ef-field";
-        sEl.textContent = "本机实时 A2S";
+        sEl.textContent = localBridge() ? "本机实时 A2S" : "自建服务 A2S";
         $("s-mode-label").textContent = "本机桥接视角";
         $("uplink-tag").textContent = "BRIDGE";
         $("cluster-updated").textContent = "本机实时同步";
@@ -2211,7 +2235,7 @@
           </div>
           ${(q.reserved || q.mode !== "bridge") ? `<div class="qb-hints">
             ${q.reserved ? `<span>该服存在预留位，普通玩家在 62 人以上可能无法挤入。</span>` : ""}
-            ${q.mode !== "bridge" ? `<span>网页快照约每 5 分钟刷新一轮；连接本机桥接可启用 3 秒实时 UDP 探测。</span>` : ""}
+            ${q.mode !== "bridge" ? `<span>网页快照约每 5 分钟刷新一轮；连接本机桥接可启用 1 秒实时 UDP 探测。</span>` : ""}
           </div>` : ""}`;
         return;
       }
@@ -2351,12 +2375,15 @@
       renderQueue();
     }
 
+    let snapshotBusy = false;
     async function fetchSnapshot(showToast) {
-      if (state.bridgeOk) return;
+      if (state.bridgeOk || snapshotBusy) return;
+      snapshotBusy = true;
       try {
-        const resp = await fetch(`./data/state.json?_=${Date.now()}`, { cache: "no-store" });
+        const resp = await fetch("./data/state.json", { cache: "no-cache", signal: AbortSignal.timeout(10000) });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const data = await resp.json();
+        if (state.bridgeOk || (data.generated_at && data.generated_at === state.snapshot?.generated_at)) return;
         state.snapshot = data;
         if (!state.bridgeOk) {
           state.servers = Array.isArray(data.servers) ? data.servers : [];
@@ -2369,6 +2396,8 @@
       } catch (err) {
         renderChips();
         if (showToast) toast(`快照加载失败：${err.message || err}`);
+      } finally {
+        snapshotBusy = false;
       }
     }
 
@@ -2378,19 +2407,24 @@
       bridgePolling = true;
       const base = state.bridgeUrl.replace(/\/+$/, "");
       try {
-        if (!forceFull && state.bridgeOk) {
-          const pr = await fetch(`${base}/api/pulse`, { cache: "no-store" });
-          if (pr.ok) {
-            const pj = await pr.json();
-            const rev = Array.isArray(pj.rev) ? pj.rev.join("-") : null;
-            if (rev && rev === state.bridgeRev) { bridgePolling = false; return; }
-            if (rev) state.bridgeRev = rev;
-          }
-        }
-        const resp = await fetch(`${base}/api/state`, { cache: "no-store" });
+        const since = !forceFull && state.bridgeOk && state.bridgeRev
+          ? "&since=" + encodeURIComponent(state.bridgeRev) : "";
+        const resp = await fetch(`${base}/api/state?view=panel${since}`, {
+          cache: "no-store", signal: AbortSignal.timeout(3500), redirect: "error",
+        });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const data = await resp.json();
+        if (base !== state.bridgeUrl) return;
         if (!data.ok) throw new Error(data.error || "API 异常");
+        if (data.unchanged) {
+          if (localBridge() && state.servers.some(s => s.rtt_ms != null && localRtt(s) == null)) {
+            for (const s of state.servers) if (localRtt(s) == null) s.rtt_ms = null;
+            render();
+          }
+          return;
+        }
+        state.bridgeRev = data.revision || null;
+        state.rttTtl = Math.min(150, Math.max(15, (data.interval || 15) * 2 + 5));
         state.bridgeOk = true;
         state.bridgeError = "";
         const snapByAddr = new Map(((state.snapshot && state.snapshot.servers) || []).map((x) => [x.address, x]));
@@ -2426,27 +2460,37 @@
         render();
         if (state.openKey) ensureBridgeDetail(state.openKey);
       } catch {
+        if (base !== state.bridgeUrl) return;
         const wasOk = state.bridgeOk;
+        state.bridgeRev = null;
         state.bridgeOk = false;
         state.bridgeError = "连接失败";
-        if (wasOk && state.snapshot && state.snapshot.servers) {
-          state.servers = state.snapshot.servers;
+        if (wasOk) {
+          state.servers = state.snapshot?.servers || [];
           updateStats();
+          render();
+          if (!state.snapshot) fetchSnapshot(false);
+          pollLatency(true);
         }
         renderChips();
-        render();
+      } finally {
+        bridgePolling = false;
       }
-      bridgePolling = false;
     }
 
+    const busyDetails = new Set();
     async function ensureBridgeDetail(key) {
       if (!state.bridgeOk || !state.bridgeUrl) return;
       const cached = state.bridgeDetails.get(key);
-      if (cached && Date.now() - cached.ts < 8000) return;
+      if (busyDetails.has(key) || (cached && Date.now() - cached.ts < 8000)) return;
+      busyDetails.add(key);
       const base = state.bridgeUrl.replace(/\/+$/, "");
       try {
-        const r = await (await fetch(`${base}/api/detail?address=${encodeURIComponent(key)}&players=1&rules=1`, { cache: "no-store" })).json();
-        if (!r.ok) return;
+        const r = await (await fetch(`${base}/api/detail?address=${encodeURIComponent(key)}&players=1&rules=1`, {
+          cache: "no-store", signal: AbortSignal.timeout(15000),
+        })).json();
+        if (!r.ok || base !== state.bridgeUrl || !state.bridgeOk || state.openKey !== key) return;
+        state.bridgeDetails.clear();
         state.bridgeDetails.set(key, { ts: Date.now(), ...r });
         const row = state.servers.find((x) => x.address === key);
         if (row) {
@@ -2456,7 +2500,9 @@
           row.rules_error = r.rules_error || null;
           if (state.openKey === key) render();
         }
-      } catch {}
+      } catch {} finally {
+        busyDetails.delete(key);
+      }
     }
 
     let pendingRounds = null;
@@ -2674,6 +2720,7 @@
           await Promise.all([pollBridge(true), fetchLiveRounds(true)]);
           toast("已触发本机刷新与回合更新");
         } else {
+          pollLatency(true);
           await Promise.all([fetchSnapshot(false), fetchLiveRounds(true)]);
           checkWebQueueOnSnapshot();
           toast("已刷新快照与回合数据");
@@ -2694,12 +2741,14 @@
       state.bridgeUrl = "";
       state.bridgeOk = false;
       state.bridgeError = "";
+      state.bridgeDetails.clear();
+      state.bridgeRev = null;
       localStorage.removeItem(BRIDGE_URL_KEY);
       if (state.queue && state.queue.mode === "bridge") state.queue = null;
-      if (state.snapshot && state.snapshot.servers) {
-        state.servers = state.snapshot.servers;
-        updateStats();
-      }
+      state.servers = state.snapshot?.servers || [];
+      updateStats();
+      if (!state.snapshot) fetchSnapshot(false);
+      pollLatency(true);
       closeDialog($("dlg-bridge"));
       renderQueue();
       renderChips();
@@ -2708,6 +2757,16 @@
     };
     $("dlg-bridge-connect").onclick = async () => {
       const url = ($("bridge-url-input").value.trim() || DEFAULT_BRIDGE_URL).replace(/\/+$/, "");
+      if (url !== state.bridgeUrl && state.bridgeOk) {
+        state.bridgeOk = false;
+        state.servers = state.snapshot?.servers || [];
+        if (state.queue?.mode === "bridge") state.queue = null;
+        updateStats();
+        renderQueue();
+        render();
+      }
+      state.bridgeDetails.clear();
+      state.bridgeRev = null;
       state.bridgeUrl = url;
       localStorage.setItem(BRIDGE_URL_KEY, url);
       closeDialog($("dlg-bridge"));
@@ -3268,13 +3327,25 @@
     fetchSnapshot(false);
     fetchLiveRounds(true);
     if (state.bridgeUrl) pollBridge(true);
+    pollLatency();
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) return;
+      tickCountdowns();
+      pollLatency(true);
+      if (state.bridgeUrl) pollBridge(false);
+      if (state.roundsAuto) fetchLiveRounds(false);
+    });
     setInterval(() => { if (!document.hidden && state.roundsAuto) fetchLiveRounds(false); }, 2000);
-    setInterval(() => { if (!document.hidden && state.bridgeUrl) pollBridge(false); }, 1000);
+    setInterval(() => {
+      if (document.hidden) return;
+      if (state.bridgeUrl) pollBridge(false);
+      pollLatency();
+    }, 1000);
     setInterval(() => {
       if (document.hidden || state.bridgeOk) return;
       fetchSnapshot(false);
     }, 15000);
-    setInterval(tickCountdowns, 1000);
+    setInterval(() => { if (!document.hidden) tickCountdowns(); }, 1000);
   </script>
 </body>
 </html>

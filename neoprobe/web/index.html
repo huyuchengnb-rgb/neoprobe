@@ -1125,7 +1125,7 @@
     <section id="view-servers">
       <div class="ef-head">
         <h1 class="ef-in-drive">本机监控台 <small>// SERVERS</small></h1>
-        <p>本机直发 UDP 并发探测真实延迟，支持 3 秒实时挤服与 300ms 二次复核自动拉起 Garry's Mod。</p>
+        <p>本机直发 UDP 并发探测真实延迟，支持 1 秒实时挤服与 100ms 二次复核自动拉起 Garry's Mod。</p>
       </div>
 
       <div class="telemetry-band">
@@ -1257,7 +1257,7 @@
     <section id="view-goc" hidden>
       <div class="ef-head">
         <h1>GOC 奇术终端 <small>// TRAINING</small></h1>
-        <p>四关单项训练与连考计时（内置离线默认背景音乐），排队挤服期间切过来练手不会中断后台 3 秒 UDP 抢位。</p>
+        <p>四关单项训练与连考计时（内置离线默认背景音乐），排队挤服期间切过来练手不会中断后台 1 秒 UDP 抢位。</p>
       </div>
       <div class="sub-bar">
         <span class="ef-field">来源：bairen048-design/RXSEND │ B站 小小白仁ovo</span>
@@ -1361,7 +1361,7 @@
 
   <script src="./assets/round-info.js?v=2"></script>
   <script type="module">
-    import { wireTheme, wireDialogs, wireReadouts, scramble, removeRow, closeDialog, toast as efToast, flashDone } from "./assets/fx.js";
+    import { patchRows, wireTheme, wireDialogs, wireReadouts, scramble, removeRow, closeDialog, toast as efToast, flashDone } from "./assets/fx.js?v=2";
 
     const motionReduced = matchMedia("(prefers-reduced-motion: reduce)");
     const waitAnim = (el) => new Promise((done) => {
@@ -1789,7 +1789,7 @@
         return `<button class="ef-btn small btn-queued" type="button" data-act="queue-stop" data-key="${esc(key)}" title="正在自动挤服，点击取消">排队 ${fmtSec(q.elapsed)}</button>`;
       }
       if (online && max > 0 && players >= max) {
-        return `<button class="ef-btn small btn-queue-act" type="button" data-act="queue" data-key="${esc(key)}" title="服务器已满：每 3 秒 UDP 探测，出现空位并复核后自动进服">挤服</button>`;
+        return `<button class="ef-btn small btn-queue-act" type="button" data-act="queue" data-key="${esc(key)}" title="服务器已满：每 1 秒 UDP 探测，出现空位并复核后自动进服">挤服</button>`;
       }
       return `<button class="ef-btn small go" type="button" data-act="join" data-key="${esc(key)}" title="启动游戏并连接该服务器">进服</button>`;
     }
@@ -2183,10 +2183,11 @@
       }
     }
 
+    let lastBars = "";
     function renderOccupancyBars() {
       const wrap = $("occ-bars");
       if (!state.servers.length) {
-        wrap.innerHTML = "";
+        lastBars = wrap.innerHTML = "";
         $("occ-summary").textContent = "—";
         return;
       }
@@ -2194,7 +2195,7 @@
       animateBarsNext = false;
       let totalCur = 0;
       let totalCap = 0;
-      wrap.innerHTML = state.servers.map((s, idx) => {
+      const bars = state.servers.map((s, idx) => {
         const i = s.info || {};
         const online = s.state === "ok";
         const cur = online ? (i.players || 0) : 0;
@@ -2216,6 +2217,7 @@
           <span>${String(idx + 1).padStart(2, "0")}</span>
         </li>`;
       }).join("");
+      if (bars !== lastBars) wrap.innerHTML = lastBars = bars;
       const avgPct = totalCap > 0 ? Math.round((totalCur / totalCap) * 100) : 0;
       $("occ-summary").textContent = `${totalCur} / ${totalCap} (${avgPct}%)`;
     }
@@ -2303,7 +2305,6 @@
       $("cnt-full").textContent = full.length;
       $("cnt-rounds").textContent = withRounds.length;
 
-      renderOccupancyBars();
       if (!firstClusterLoaded && all.length > 0) {
         firstClusterLoaded = true;
         scrambleCluster(520);
@@ -2318,7 +2319,7 @@
       const sig = JSON.stringify([
         state.sortKey, state.sortDir, state.quickFilter, $("filter").value, state.openKey,
         list.map((x) => [
-          x.address, x.state, x.rtt_ms,
+          x.address, x.label, x.state, x.error, x.rtt_ms, x.info?.name, x.info?.max_players,
           x.info && x.info.players, x.info && x.info.map, x.info && x.info.tags,
           x.rounds && x.rounds.phase, x.rounds && x.rounds.rounds_left,
           x.rounds && x.rounds.time_left, x.rounds && x.rounds.timer,
@@ -2346,7 +2347,7 @@
         ? "在上方输入框填写服务器地址后回车即可添加，例如 <code>127.0.0.1:27015</code>，支持 IP、域名、IPv6 与 <code>steam://connect/</code> 链接。"
         : "清空关键词或切回“全部”筛选即可恢复显示全部服务器。";
       $("list-summary").textContent = `${list.length} / ${state.servers.length} 台`;
-      $("tbody").innerHTML = list.map((x, idx) => rowHtml(x, idx, animateRows) + (state.openKey === x.address ? detailHtml(x, openingKey === x.address) : "")).join("");
+      patchRows($("tbody"), list, rowHtml, detailHtml, state.openKey, openingKey, animateRows);
       restoreScroll(scrolls);
       tickCountdowns();
       renderOccupancyBars();
@@ -2396,15 +2397,10 @@
       if (polling) return;
       polling = true;
       try {
-        let rev = null;
-        try {
-          const p = await api("/api/pulse");
-          if (p.ok && Array.isArray(p.rev)) rev = p.rev.join("-");
-        } catch {}
-        if (rev !== null && rev === state.rev) { polling = false; return; }
-        const r = await api("/api/state");
-        if (r.ok) {
-          state.rev = rev;
+        const since = state.rev ? "&since=" + encodeURIComponent(state.rev) : "";
+        const r = await api("/api/state?view=panel" + since);
+        if (r.ok && !r.unchanged) {
+          state.rev = r.revision;
           state.servers = r.servers || [];
           state.interval = r.interval || state.interval;
           state.auto = r.auto !== false;
@@ -2433,8 +2429,11 @@
           render();
           if (state.openKey) ensureDetail(state.openKey);
         }
-      } catch {}
-      polling = false;
+      } catch {
+        state.rev = null;
+      } finally {
+        polling = false;
+      }
     }
 
     async function ensureDetail(key) {
@@ -2442,11 +2441,17 @@
       if (cached && Date.now() - cached.ts < 8000) return;
       if (state.detailBusy.has(key)) return;
       state.detailBusy.add(key);
-      const r = await api(`/api/detail?address=${encodeURIComponent(key)}&players=1&rules=1`);
-      state.detailBusy.delete(key);
-      if (state.openKey !== key) return;
-      state.details.set(key, { ts: Date.now(), ...r });
-      render();
+      try {
+        const r = await api(`/api/detail?address=${encodeURIComponent(key)}&players=1&rules=1`);
+        if (state.openKey !== key) return;
+        state.details.clear();
+        state.details.set(key, { ts: Date.now(), ...r });
+        render();
+      } catch {
+        if (state.openKey === key) toast("详情获取失败");
+      } finally {
+        state.detailBusy.delete(key);
+      }
     }
 
     /* ---------------- 交互 ---------------- */
@@ -2668,6 +2673,7 @@
           state.servers = state.servers.filter((x) => x.address !== key);
           lastSig = "";
           updateStats();
+          render();
           toast("已移除 " + key);
           setTimeout(poll, 260);
         }
@@ -3155,11 +3161,11 @@
     });
 
     document.addEventListener("visibilitychange", () => {
-      if (userPaused()) return;
-      applyPaused(document.hidden, false);
+      // 最小化只暂停界面更新，网页仍可使用本机测速。手动暂停继续生效。
+      if (!document.hidden) { poll(); tickCountdowns(); }
     });
 
-    if (!userPaused()) applyPaused(false, false);
+    applyPaused(userPaused(), false);
     if (/[?&]vip=1/.test(location.search)) state.vipOpen = true;
 
     (function initOpenFromHash() {
@@ -3199,7 +3205,7 @@
 
     poll();
     setInterval(() => { if (!document.hidden) poll(); }, 1000);
-    setInterval(tickCountdowns, 1000);
+    setInterval(() => { if (!document.hidden) tickCountdowns(); }, 1000);
   </script>
 </body>
 </html>

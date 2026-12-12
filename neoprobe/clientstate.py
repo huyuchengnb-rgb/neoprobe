@@ -40,7 +40,7 @@ _PATH: dict = {"at": 0.0, "path": ""}
 def _data_dir(ttl: float = 30.0) -> str:
     """探针文件的绝对路径。find_gmod() 要扫注册表/库目录，这里再缓一层。"""
     now = time.time()
-    if _PATH["path"] and now - _PATH["at"] < ttl:
+    if _PATH["at"] and now - _PATH["at"] < ttl:
         return _PATH["path"]
     exe = launch.find_gmod()
     path = ""
@@ -192,8 +192,9 @@ def for_server(address: str, data: dict | None = None) -> dict | None:
     return picked
 
 
-def meta() -> dict:
-    data = read()
+def meta(data: dict | None = None) -> dict:
+    if data is None:
+        data = read()
     if not data:
         return {"ok": False, "reason": "没有探针数据（游戏未启动或未装探针）"}
     return {

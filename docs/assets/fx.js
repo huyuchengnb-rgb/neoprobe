@@ -217,3 +217,37 @@ export function flashDone(btn, label, ms = 1200) {
   }
   setTimeout(() => btn.classList.remove('is-done'), 600);
 }
+
+// 复用未变化的服务器行。弱引用让筛掉、删除的行和对应内容一起回收。
+const renderedRows = new WeakMap();
+export function patchRows(body, list, rowHtml, detailHtml, openKey, openingKey, animate) {
+  const existing = new Map();
+  for (const row of body.children) {
+    if (row.dataset.key) existing.set(row.dataset.key, row);
+  }
+  let cursor = body.firstElementChild;
+  function place(row, html) {
+    if (!row || renderedRows.get(row) !== html) {
+      if (cursor) cursor.insertAdjacentHTML("beforebegin", html);
+      else body.insertAdjacentHTML("beforeend", html);
+      row = cursor ? cursor.previousElementSibling : body.lastElementChild;
+      renderedRows.set(row, html);
+    } else if (row !== cursor) {
+      body.insertBefore(row, cursor);
+    }
+    cursor = row.nextElementSibling;
+  }
+  list.forEach((server, index) => {
+    const row = existing.get(server.address);
+    const detail = row?.nextElementSibling;
+    place(row, rowHtml(server, index, animate));
+    if (openKey === server.address) {
+      place(detail?.classList.contains("detail") ? detail : null, detailHtml(server, openingKey === openKey));
+    }
+  });
+  while (cursor) {
+    const next = cursor.nextElementSibling;
+    cursor.remove();
+    cursor = next;
+  }
+}

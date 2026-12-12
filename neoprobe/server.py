@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import io
 import json
 import mimetypes
+import time
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path, PurePosixPath
@@ -73,23 +75,67 @@ def _parse_range(header: str | None, total: int) -> tuple[int, int] | None | str
 class Api:
     def __init__(self, manager: QueryManager) -> None:
         self.m = manager
-        self._snap_stamp: tuple[int, int] | None = None
-        self._snap_bytes: bytes = b""
+        self._generation = time.time_ns()
+        self._cache: dict[bool, tuple[tuple, bytes]] = {}
         self._snap_lock = threading.Lock()
 
-    def state_bytes(self) -> bytes:
-        """数据没变就直接复用上次序列化好的字节（1 秒一次轮询时几乎零成本）。"""
-        stamp = self.m.stamp()
+    def state_bytes(self, *, panel: bool = False, since: str = "") -> bytes:
+        """一次往返即可判断面板有无变化。默认 API 保留历史记录。"""
         with self._snap_lock:
-            if self._snap_stamp == stamp and self._snap_bytes:
-                return self._snap_bytes
-        payload = {"ok": True, **self.m.snapshot()}
-        body = json.dumps(payload, ensure_ascii=False,
-                          separators=(",", ":")).encode("utf-8")
-        with self._snap_lock:
-            self._snap_stamp = stamp
-            self._snap_bytes = body
-        return body
+            stamp = self.m.stamp()
+            token = json.dumps((self._generation, stamp), separators=(",", ":")) if panel else ""
+            if panel and token == since:
+                return b'{"ok":true,"unchanged":true}'
+            cached = self._cache.get(panel)
+            if cached and cached[0] == stamp:
+                return cached[1]
+            if panel:
+                payload = {"ok": True, "revision": token, **self.m.snapshot(history=False)}
+            else:
+                payload = {"ok": True, **self.m.snapshot()}
+            body = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+            self._cache[panel] = (stamp, body)
+            return body
+
+
+LATENCY_ORIGINS = frozenset({"https://huyuchengnb-rgb.github.io", "http://127.0.0.1:8800"})
+
+
+def create_latency_server(manager: QueryManager, port: int = 8778) -> ThreadingHTTPServer:
+    """只读公开服 RTT，隔离桌面管理 API、账号和本机路径。"""
+    class LatencyHandler(BaseHTTPRequestHandler):
+        timeout = 5
+
+        def log_message(self, fmt, *args):
+            pass
+
+        def _respond(self, preflight: bool) -> None:
+            origin = self.headers.get("Origin")
+            if self.path != "/api/latency" or origin not in LATENCY_ORIGINS:
+                self.send_error(403)
+                return
+            body = b"" if preflight else json.dumps(manager.public_latency()).encode()
+            self.send_response(204 if preflight else 200)
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+            if preflight:
+                self.send_header("Access-Control-Allow-Methods", "GET")
+                self.send_header("Access-Control-Allow-Private-Network", "true")
+                self.send_header("Access-Control-Max-Age", "600")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            if body:
+                self.wfile.write(body)
+
+        def do_GET(self):
+            self._respond(False)
+
+        def do_OPTIONS(self):
+            self._respond(True)
+
+    return ThreadingHTTPServer(("127.0.0.1", port), LatencyHandler)
 
 
 def _normalize_origins(origins) -> set[str]:
@@ -106,6 +152,7 @@ def make_handler(api: Api, cors_origins=()):
 
     class Handler(BaseHTTPRequestHandler):
         server_version = "NeoProbe/1.0"
+        disable_nagle_algorithm = True
         protocol_version = "HTTP/1.1"      # 长连接：1 秒一次轮询复用同一条 TCP
         timeout = 70                       # 空闲连接超时回收，避免线程越攒越多
 
@@ -219,7 +266,8 @@ def make_handler(api: Api, cors_origins=()):
                 return
 
             if path == "/api/state":
-                return self._raw(api.state_bytes())
+                return self._raw(api.state_bytes(
+                    panel=qs.get("view") == ["panel"], since=qs.get("since", [""])[0]))
 
             if path == "/api/vip":
                 force = (qs.get("refresh") or ["0"])[0] not in ("0", "false", "")
@@ -230,7 +278,7 @@ def make_handler(api: Api, cors_origins=()):
                 return self._json({"ok": bool(data.get("ok")), "vip": data})
 
             if path == "/api/pulse":
-                # 极轻量：前端每秒问一次"数据变了没"，变了才去拉全量
+                # 兼容旧面板的轻量心跳
                 return self._json({"ok": True, "rev": list(api.m.stamp())})
 
             if path == "/api/detail":
@@ -375,25 +423,33 @@ def make_handler(api: Api, cors_origins=()):
             rel_posix = rel.as_posix()
             web_root = WEB_DIR.resolve()
             disk_path = WEB_DIR.joinpath(*rel.parts)
-            data: bytes | None = None
             try:
                 resolved = disk_path.resolve()
                 if web_root not in resolved.parents:
                     return self._err("非法路径", 403)
-                data = resolved.read_bytes()
+                stream = resolved.open("rb")
             except OSError:
                 # 单文件 .pyz 里 web/ 在 zip 内，不是真实路径，改用包资源读取
                 import pkgutil
-                data = pkgutil.get_data(__package__, f"web/{rel_posix}")
+                try:
+                    data = pkgutil.get_data(__package__, f"web/{rel_posix}")
+                except (OSError, ImportError):
+                    data = None
                 if data is None:
                     return self._err("文件不存在", 404)
+                stream = io.BytesIO(data)
 
+            with stream:
+                self._send_stream(stream, rel, head_only)
+
+        def _send_stream(self, stream, rel: PurePosixPath, head_only: bool) -> None:
+            rel_posix = rel.as_posix()
             suffix = rel.suffix.lower()
             ctype = _MIME_FALLBACK.get(suffix) or mimetypes.guess_type(rel_posix)[0] or "application/octet-stream"
             if ctype.startswith("text/") or ctype in ("application/javascript",):
                 ctype += "; charset=utf-8"
 
-            total = len(data)
+            total = stream.seek(0, io.SEEK_END)
             rng = _parse_range(self.headers.get("Range"), total)
             if rng == "invalid":
                 self.send_response(416)
@@ -402,26 +458,25 @@ def make_handler(api: Api, cors_origins=()):
                 self.end_headers()
                 return
 
+            start, end = rng if rng is not None else (0, total - 1)
+            remaining = end - start + 1
+            self.send_response(206 if rng is not None else 200)
             if rng is not None:
-                start, end = rng
-                chunk = data[start:end + 1]
-                self.send_response(206)
-                self.send_header("Content-Type", ctype)
-                self.send_header("Accept-Ranges", "bytes")
                 self.send_header("Content-Range", f"bytes {start}-{end}/{total}")
-                self.send_header("Content-Length", str(len(chunk)))
-                self.end_headers()
-                if not head_only:
-                    self.wfile.write(chunk)
-                return
-
-            self.send_response(200)
             self.send_header("Content-Type", ctype)
             self.send_header("Accept-Ranges", "bytes")
-            self.send_header("Content-Length", str(total))
+            self.send_header("Content-Length", str(remaining))
             self.end_headers()
-            if not head_only:
-                self.wfile.write(data)
+            if head_only:
+                return
+            stream.seek(start)
+            while remaining:
+                chunk = stream.read(min(remaining, 65536))
+                if not chunk:
+                    self.close_connection = True
+                    break
+                self.wfile.write(chunk)
+                remaining -= len(chunk)
 
     return Handler
 

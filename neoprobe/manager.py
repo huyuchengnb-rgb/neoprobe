@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from . import a2s, clientstate, launch, queue, rounds, slots, vip
+from .public_servers import PUBLIC_SERVERS
 
 
 def default_data_dir() -> Path:
@@ -54,8 +55,8 @@ class Entry:
         self.map_changes: list[float] = []     # 最近若干次换图时刻
         self.map_since: float = 0.0            # 当前这张图从什么时候开始
 
-    def to_dict(self) -> dict[str, Any]:
-        return {
+    def to_dict(self, *, history: bool = True) -> dict[str, Any]:
+        item = {
             "address": self.address,
             "label": self.label,
             "state": self.state,
@@ -63,9 +64,12 @@ class Entry:
             "rtt_ms": self.rtt_ms,
             "checked_at": self.checked_at,
             "info": self.info,
-            "history": self.history[-60:],
             "mapinfo": self.mapinfo(),
         }
+
+        if history:
+            item["history"] = self.history.copy()
+        return item
 
     def mapinfo(self) -> dict | None:
         """当前地图 + 换图节奏（全部来自实测：A2S_INFO 的 map 字段变化）。"""
@@ -139,14 +143,27 @@ class QueryManager:
 
         self._lock = threading.RLock()
         self._entries: "OrderedDict[str, Entry]" = OrderedDict()
+        self._public_keys = {row["address"] for row in PUBLIC_SERVERS}
         self._inflight: set[str] = set()
         self._pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="probe")
         self._auto_thread: threading.Thread | None = None
         self._stop = threading.Event()
 
         self._load()
+        self.catalog_url = rounds.catalog_url(self.rounds_url)
+        self._catalog_meta["url"] = self.catalog_url
 
     # ------------------------------------------------------------ 持久化
+
+    def seed_desktop(self) -> None:
+        """新装桌面端可立即测量公开服，无需先等待两次远程接口返回。"""
+        if (self.store_path.exists() or self._entries or not self.rounds_enabled
+                or self.rounds_url != rounds.DEFAULT_ROUNDS_API):
+            return
+        for row in PUBLIC_SERVERS:
+            entry = Entry(row["address"], row["label"])
+            self._entries[entry.key] = entry
+        self._rev += 1
 
     def _load(self) -> None:
         if not self.store_path.exists():
@@ -265,6 +282,7 @@ class QueryManager:
         with self._lock:
             existed = self._entries.pop(key, None) is not None
             if existed:
+                self._slots.pop(key, None)
                 self._rev += 1
         if existed:
             self.save()
@@ -273,6 +291,8 @@ class QueryManager:
     def clear(self) -> None:
         with self._lock:
             self._entries.clear()
+            self._slots.clear()
+            self._rev += 1
         self.save()
 
     # ------------------------------------------------------------ 查询
@@ -288,7 +308,8 @@ class QueryManager:
                 if not force and entry.checked_at and (time.time() - entry.checked_at) < self.interval:
                     continue
                 self._inflight.add(key)
-                entry.state = "querying"
+                if entry.info is None:
+                    entry.state = "querying"
                 todo.append(entry)
         for entry in todo:
             self._pool.submit(self._run, entry)
@@ -327,8 +348,7 @@ class QueryManager:
                 entry.checked_at = time.time()
         finally:
             with self._lock:
-                self._inflight.discard(a2s.parse_address(entry.address).key
-                                       if _is_valid(entry.address) else entry.address)
+                self._inflight.discard(entry.key)
 
     def _query_with_retry(self, addr: a2s.ServerAddress) -> dict:
         """满载服务器会丢 A2S 包（实测约 20% 单次超时），短重试比长超时更有效。"""
@@ -364,7 +384,7 @@ class QueryManager:
             if not self.auto:
                 continue
             try:
-                self.refresh(force=False)
+                self.refresh(force=True)
             except Exception:  # 永不因单轮异常中断
                 pass
 
@@ -433,6 +453,8 @@ class QueryManager:
             return
         with self._lock:
             key = addr.key
+            if self._entries.get(key) is not entry:
+                return
             tr = self._slots.get(key)
             if tr is None:
                 tr = slots.SlotTracker(key, str(addr))
@@ -465,6 +487,7 @@ class QueryManager:
                 res = rounds.FetchResult(error=str(exc), fetched_at=time.time())
 
             with self._lock:
+                self._rev += 1
                 if res.ok:
                     self._rounds = dict(res.statuses)
                     self._rounds_meta.update({
@@ -494,32 +517,34 @@ class QueryManager:
         """把服务器目录里的服并进列表：只增不减，不改用户手动加的那些。"""
         if not self.catalog_url:
             return
-        servers, err = rounds.fetch_catalog(self.catalog_url, timeout=max(self.timeout, 3.0))
-        added = 0
+        source = self.catalog_url
+        servers, err = rounds.fetch_catalog(source, timeout=max(self.timeout, 3.0))
+        public = {row["address"] for row in PUBLIC_SERVERS}
+        added = []
         for item in servers:
             if item.get("visible_to"):
-                # 限定可见的服需要知道本机 SteamID，拿不到就跳过（不乱加）
                 continue
             try:
-                key = a2s.parse_address(item["address"]).key
+                addr = a2s.parse_address(item["address"])
             except ValueError:
                 continue
+            if source == rounds.catalog_url(rounds.DEFAULT_ROUNDS_API):
+                public.add(addr.key)
             with self._lock:
-                exists = key in self._entries
-            if exists:
-                continue
-            try:
-                self.add(item["address"], item.get("name") or "")
-                added += 1
-            except (ValueError, OSError):
-                continue
+                if addr.key not in self._entries:
+                    self._entries[addr.key] = Entry(str(addr), item.get("name") or "")
+                    added.append(addr.key)
         with self._lock:
+            if err is None:
+                self._public_keys = public
             self._catalog_meta.update({
                 "ok": err is None, "error": err, "count": len(servers),
-                "added": added, "fetched_at": time.time(), "url": self.catalog_url,
+                "added": len(added), "fetched_at": time.time(), "url": self.catalog_url,
             })
-            if added:
-                self._rev += 1
+            self._rev += 1
+        if added:
+            self.save()
+            self.refresh(added)
 
     def rounds_for(self, address: str) -> dict | None:
         try:
@@ -543,7 +568,10 @@ class QueryManager:
             info = {"gmod_path": "", "found": False, "running": False,
                     "steam_running": False, "steam_exe": "", "libraries": [],
                     "error": str(exc)}
-        self._game_cache = (now, info)
+        with self._lock:
+            if self._game_cache is not None and self._game_cache[1] != info:
+                self._rev += 1
+            self._game_cache = (now, info)
         return info
 
     def start_game_watch(self, interval: float = 2.0) -> None:
@@ -566,7 +594,6 @@ class QueryManager:
                                dry_run=dry_run)
         launch.invalidate_process_cache()
         self.game_info(ttl=0)          # 立刻反映"已启动"，别等后台线程下一轮
-        self._game_cache = None  # 状态变了，下次重新探测
         return result
 
     # ------------------------------------------------------------ 身份 / VIP
@@ -600,12 +627,13 @@ class QueryManager:
                     "days_left": None, "source": "", "account_source": source,
                     "fetched_at": now, "error": "没有找到 Steam 账号（未登录 / 装在别处）"}
             self._vip, self._vip_at = data, now
+            self._bump()
             return self._apply_manual_expiry(dict(data))
 
         data = vip.fetch(self.vip_api or self.rounds_url, sid)
         data["account_source"] = source
         self._vip, self._vip_at = data, now
-        self._rev += 1
+        self._bump()
         return self._apply_manual_expiry(dict(data))
 
     def _apply_manual_expiry(self, data: dict[str, Any]) -> dict[str, Any]:
@@ -666,7 +694,7 @@ class QueryManager:
             self._rev += 1
 
     def stamp(self) -> tuple:
-        """(数据版本, 排队版本, 客户端探针版本)。
+        """(数据版本, 排队版本, 客户端探针版本, 空位观测版本)。
 
         客户端探针的文件每 2 秒变一次，必须计入版本号——否则 /api/state 会一直
         复用旧字节，探针数据永远不刷新（实测踩过：提示里的数字冻住不动）。
@@ -742,6 +770,9 @@ class QueryManager:
             if rounds_url is not None:
                 self.rounds_url = rounds_url.strip()
                 self._rounds_meta["url"] = self.rounds_url
+                self.catalog_url = rounds.catalog_url(self.rounds_url)
+                self._catalog_meta["url"] = self.catalog_url
+                self._catalog_at = 0.0
                 restart_rounds = True
             if rounds_enabled is not None:
                 want = bool(rounds_enabled) and bool(self.rounds_url)
@@ -765,19 +796,33 @@ class QueryManager:
             else:
                 self._rounds_stop.set()
 
-    def snapshot(self) -> dict[str, Any]:
+    def counts(self) -> tuple[int, int]:
+        with self._lock:
+            return sum(e.state == "ok" for e in self._entries.values()), len(self._entries)
+
+    def public_latency(self) -> dict:
+        """只读缓存。网页不能指定目标、触发探测或读取自定义服务器清单。"""
+        now = time.time()
+        with self._lock:
+            ttl = max(15.0, min(150.0, self.interval * 2 + 5))
+            values = {
+                e.address: e.rtt_ms for key, e in self._entries.items()
+                if key in self._public_keys and e.rtt_ms is not None
+                and e.checked_at and 0 <= now - e.checked_at <= ttl
+            }
+            return {"source": "neoprobe-a2s", "rtt": values, "paused": not self.auto}
+
+    def snapshot(self, *, history: bool = True) -> dict[str, Any]:
         # 客户端探针：只有你正在玩的那台服才会有数据，其余保持 None，不做任何推断
         client = clientstate.read()
         with self._lock:
             servers = []
-            for entry in self._entries.values():
-                item = entry.to_dict()
-                status = self._rounds.get(a2s.parse_address(entry.address).key) \
-                    if _is_valid(entry.address) else None
+            for key, entry in self._entries.items():
+                item = entry.to_dict(history=history)
+                status = self._rounds.get(key)
                 item["rounds"] = status.to_dict() if status else None
-                item["client"] = clientstate.for_server(entry.address, data=client)
-                tr = self._slots.get(a2s.parse_address(entry.address).key) \
-                    if _is_valid(entry.address) else None
+                item["client"] = clientstate.for_server(entry.address, data=client) if client else None
+                tr = self._slots.get(key)
                 item["slots"] = tr.to_dict() if tr else None
                 servers.append(item)
             return {
@@ -788,7 +833,7 @@ class QueryManager:
                 "online": sum(1 for s in servers if s["state"] == "ok"),
                 "servers": servers,
                 "rounds_meta": dict(self._rounds_meta),
-                "client_meta": clientstate.meta(),
+                "client_meta": clientstate.meta(client or {}),
                 "catalog_meta": dict(self._catalog_meta),
                 "game": self.game_info(),
                 "queue": self.queue_snapshot(),

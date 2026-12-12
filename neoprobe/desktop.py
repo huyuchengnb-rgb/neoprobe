@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import json
 import os
-import socket
 import sys
 import threading
 import time
@@ -281,28 +280,29 @@ def _window_geometry(data_dir: Path) -> tuple[int, int, int | None, int | None]:
 # ------------------------------------------------------------------ 主程序
 
 
-def _free_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.bind(("127.0.0.1", 0))
-        return int(s.getsockname()[1])
-
-
 class DesktopApp:
     def __init__(self, manager, data_dir: Path, *, debug: bool = False) -> None:
         self.manager = manager
         self.data_dir = data_dir
         self.debug = debug
         self.httpd = None
+        self.latency_httpd = None
         self.url = ""
         self._title_stop = threading.Event()
 
     # -------------------------------------------------- 生命周期
 
     def _start_backend(self) -> str:
-        from .server import create_server
+        from .server import create_latency_server, create_server
 
-        port = _free_port()
-        self.httpd = create_server(self.manager, host="127.0.0.1", port=port)
+        self.httpd = create_server(self.manager, host="127.0.0.1", port=0)
+        try:
+            self.latency_httpd = create_latency_server(self.manager)
+        except OSError as exc:
+            _write_log(self.data_dir, f"网页版只读测速端口 8778 不可用: {exc}")
+        else:
+            threading.Thread(target=self.latency_httpd.serve_forever,
+                             args=(0.2,), name="latency", daemon=True).start()
         port = self.httpd.server_address[1]
         threading.Thread(target=self.httpd.serve_forever,
                          name="http", daemon=True).start()
@@ -313,6 +313,9 @@ class DesktopApp:
     def _stop_backend(self) -> None:
         self._title_stop.set()
         try:
+            if self.latency_httpd:
+                self.latency_httpd.shutdown()
+                self.latency_httpd.server_close()
             if self.httpd:
                 self.httpd.shutdown()
                 self.httpd.server_close()
@@ -330,9 +333,7 @@ class DesktopApp:
         last = ""
         while not self._title_stop.is_set():
             try:
-                snap = self.manager.snapshot()
-                online = snap.get("online") or 0
-                total = snap.get("count") or 0
+                online, total = self.manager.counts()
                 text = f"{APP_TITLE} · 在线 {online}/{total}"
                 if text != last:
                     window.set_title(text)
@@ -414,6 +415,7 @@ def run(args) -> int:
         return 0
 
     manager = _make_manager(args, data_dir)
+    manager.seed_desktop()
     app = DesktopApp(manager, data_dir, debug=bool(getattr(args, "debug_window", False)))
     try:
         return app.run()
