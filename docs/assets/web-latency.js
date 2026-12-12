@@ -20,10 +20,26 @@ window.webLatency = (() => {
     baseline = null;
   }
 
+  function updateBaseline() {
+    // 单次慢请求可能包含排队、重连或接口阻塞。两次结果分歧较大时等第三次复核。
+    const values = samples.map(sample => sample.ms);
+    if (values.length < 2 || (values.length === 2 && Math.max(...values) > 1.5 * Math.min(...values))) {
+      baseline = null;
+      return;
+    }
+    // 偶数样本取较低的中间值，避免把偶发等待时间平均进正常请求。
+    values.sort((a, b) => a - b);
+    baseline = values[Math.floor((values.length - 1) / 2)];
+  }
+
   function expire(now = Date.now()) {
     const before = baseline;
     const adjusted = offsets.size;
     if (lastResponse !== null && (now < lastResponse || now - lastResponse >= lifetime)) reset();
+    if (samples.length && now - samples[0].at >= lifetime) {
+      while (samples.length && now - samples[0].at >= lifetime) samples.shift();
+      updateBaseline();
+    }
     if (snapshotAt !== null && (now < snapshotAt || now - snapshotAt >= snapshotLifetime)) {
       offsets.clear();
       snapshotAt = null;
@@ -38,11 +54,10 @@ window.webLatency = (() => {
     const cold = lastResponse === null;
     lastResponse = now;
     if (cold) return true;
-    while (samples.length && now - samples[0].at >= lifetime) samples.shift();
     samples.push({ at: now, ms });
     if (samples.length > 5) samples.shift();
-    baseline = median(samples.map(sample => sample.ms));
-    return false;
+    updateBaseline();
+    return baseline === null;
   }
 
   // 只保留同批在线服相对中位数的差值。用中位绝对偏差剔除异常点。

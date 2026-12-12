@@ -1430,7 +1430,7 @@
 
   <!--server-preview-->
   <script src="./assets/round-info.js?v=2"></script>
-  <script src="./assets/web-latency.js?v=1"></script>
+  <script src="./assets/web-latency.js?v=2"></script>
   <script src="./assets/local-latency.js?v=1"></script>
   <script type="module">
     import { patchRows, wireTheme, wireDialogs, wireReadouts, scramble, closeDialog, toast as efToast, flashDone } from "./assets/fx.js?v=2";
@@ -2582,7 +2582,13 @@
         state.backoffSec = 0;
         const warmup = !document.hidden && !resp.redirected && source === DEFAULT_ROUNDS_API
           && estimates.observe(firstByteMs);
-        state.nextRoundsAt = Date.now() + (warmup && estimating() ? 2000 : 10000);
+        const sampling = warmup && estimating();
+        state.nextRoundsAt = Date.now() + (sampling ? 1500 : 10000);
+        if (sampling) setTimeout(() => {
+          if (!document.hidden && state.roundsAuto && estimating() && source === state.roundsUrl) {
+            fetchLiveRounds(false);
+          }
+        }, 1600);
         state.liveRounds = parsed.map;
         state.liveRoundsMeta = { ok: true, fetched_at: parsed.fetched_at, count: parsed.count };
         updateStats();
