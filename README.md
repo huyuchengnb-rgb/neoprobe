@@ -367,15 +367,16 @@ python tools/release.py --pyz-only # 未安装 PyInstaller 的环境下仅生成
 
 ---
 
-## 自动化测试（106 个单元测试）
+## 自动化测试（107 个 Python 测试和 4 个网页估算测试）
 
 协议解析与业务状态机拥有完整的离线单元测试套件，通过 `tests/mock_server.py` 在本地模拟真实 Source 服务器（涵盖强制 Challenge 握手、3 包分包、4 种包头布局、`bzip2` 压缩分包及 EDF 扩展字段）：
 
 ```bash
 python -m unittest discover -s tests -v
+node --test tests/test_web_latency.cjs
 ```
 
-- **测试覆盖范围（共 106 个用例）**：地址解析（IPv4 / 域名 / IPv6 / `steam://`）、Challenge 握手、分包重组、压缩分包、玩家列表、服务器规则、超时与端口关闭、Gamemode 推断、回合解析与时间差补偿、限流退避、服务器目录同步、本机客户端探针读取、换图与空位节奏观测、启动命令构造、GMod 路径归一化（根目录 / `gmod.exe` / `bin\win64`）、挤服状态机、VIP 字段兼容与日期解析、GitHub Pages 静态快照构建及本机桥接 CORS 校验。
+- **测试覆盖范围（共 111 个用例）**：地址解析（IPv4 / 域名 / IPv6 / `steam://`）、Challenge 握手、分包重组、压缩分包、玩家列表、服务器规则、超时与端口关闭、Gamemode 推断、回合解析与时间差补偿、限流退避、服务器目录同步、本机客户端探针读取、换图与空位节奏观测、启动命令构造、GMod 路径归一化（根目录 / `gmod.exe` / `bin\win64`）、挤服状态机、VIP 字段兼容与日期解析、GitHub Pages 静态快照构建及本机桥接 CORS 校验。
 - **本地模拟回合接口测试**：
   ```bash
   python tests/mock_rounds_api.py 8799

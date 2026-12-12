@@ -223,6 +223,23 @@ def build_site(
             else:
                 shutil.copy2(item, dest)
 
+        # Keep the list usable while the much larger player/rules snapshot downloads.
+        index = out_dir / "index.html"
+        preview = {
+            "generated_at": snapshot.get("generated_at"),
+            "collector": snapshot.get("collector"),
+            "preview": True,
+            "servers": [
+                {k: row.get(k) for k in ("address", "label", "state", "checked_at", "info", "rtt_ms", "rounds")}
+                for row in snapshot["servers"]
+            ],
+        }
+        # A server name can contain </script> even inside an application/json tag.
+        payload = json.dumps(preview, ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
+        html = index.read_text("utf-8").replace("<!--server-preview-->",
+            f'<script type="application/json" id="server-preview">{payload}</script>', 1)
+        index.write_text(html, encoding="utf-8")
+
     icon_src = ASSETS_DIR / "neoprobe.png"
     if icon_src.exists():
         shutil.copy2(icon_src, out_dir / "favicon.png")

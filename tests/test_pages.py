@@ -108,6 +108,21 @@ class CollectSnapshotTest(unittest.TestCase):
             loaded = json.loads(state_path.read_text("utf-8"))
             self.assertEqual(loaded["schema_version"], 1)
 
+    def test_preview_escapes_server_text_and_keeps_details_separate(self):
+        label = "</script><script>alert(1)</script>"
+        snap = {"servers": [{"address": "192.0.2.5:27015", "label": label,
+                             "players": [{"name": "do-not-embed"}], "rules": {"test": 1}}]}
+        with tempfile.TemporaryDirectory() as folder:
+            out = Path(folder)
+            path = build_pages.build_site(out, snap)
+            html = (out / "index.html").read_text("utf-8")
+            self.assertNotIn(label, html)
+            self.assertNotIn("do-not-embed", html)
+            preview = json.loads(html.split('id="server-preview">')[1].split("</script>")[0])
+            self.assertEqual(preview["servers"][0]["label"], label)
+            self.assertNotIn("rules", preview["servers"][0])
+            self.assertEqual(json.loads(path.read_text("utf-8")), snap)
+
 
 class LocalLatencyTest(unittest.TestCase):
     def setUp(self):

@@ -1428,6 +1428,7 @@
     </div>
   </dialog>
 
+  <!--server-preview-->
   <script src="./assets/round-info.js?v=2"></script>
   <script src="./assets/web-latency.js?v=1"></script>
   <script src="./assets/local-latency.js?v=1"></script>
@@ -1836,6 +1837,7 @@
     function detailHtml(s, opening = false) {
       const i = s.info || {};
       const openCls = opening ? " is-opening" : "";
+      const pendingDetails = !state.bridgeOk && state.snapshot?.preview;
       const players = Array.isArray(s.players) ? s.players : [];
       const rules = s.rules && typeof s.rules === "object" ? s.rules : {};
       const rf = state.ruleFilter.trim().toLowerCase();
@@ -1849,7 +1851,7 @@
             <div class="ptime">${fmtDur(p.duration)}</div>
           </div>`).join("")
         : `<div class="prow" style="grid-template-columns:1fr"><div class="pname" style="color:var(--ef-ink-2)">${
-            s.players_error ? esc(s.players_error) : "当前没有玩家记录，或本次快照未返回玩家名单。"}</div></div>`;
+            pendingDetails ? "正在加载玩家名单…" : s.players_error ? esc(s.players_error) : "当前没有玩家记录，或本次快照未返回玩家名单。"}</div></div>`;
 
       const allRuleKeys = Object.keys(rules).sort();
       const ruleKeys = rf ? allRuleKeys.filter((k) => k.toLowerCase().includes(rf) || String(rules[k]).toLowerCase().includes(rf)) : allRuleKeys;
@@ -1857,7 +1859,7 @@
       const rRows = ruleKeys.length
         ? ruleKeys.map((k) => `<div class="rrow"><div class="rk" title="${esc(k)}">${esc(k)}</div><div class="rv">${esc(rules[k])}</div></div>`).join("")
         : `<div class="rrow" style="grid-template-columns:1fr"><div class="rv" style="color:var(--ef-ink-2)">${
-            allRuleKeys.length ? "没有与关键词匹配的服务器规则。" : (s.rules_error ? esc(s.rules_error) : "本次快照未返回服务器规则。")}</div></div>`;
+            pendingDetails ? "正在加载服务器规则…" : allRuleKeys.length ? "没有与关键词匹配的服务器规则。" : (s.rules_error ? esc(s.rules_error) : "本次快照未返回服务器规则。")}</div></div>`;
 
       const kv = [
         ["地图", i.map], ["版本", i.version],
@@ -2401,6 +2403,21 @@
       renderQueue();
     }
 
+    function applySnapshot(data) {
+      if (!Array.isArray(data?.servers) || state.bridgeOk) return;
+      const previous = state.snapshot;
+      if (previous && (data.generated_at < previous.generated_at ||
+          (!previous.preview && data.generated_at === previous.generated_at))) return;
+      state.snapshot = data;
+      state.servers = data.servers;
+      estimates.setSnapshot(data.generated_at, data.servers
+        .filter(s => s.state === "ok").map(s => [s.address, s.rtt_ms]));
+      updateStats();
+      if (!data.preview) checkWebQueueOnSnapshot();
+      renderChips();
+      render();
+    }
+
     let snapshotBusy = false;
     async function fetchSnapshot(showToast) {
       if (state.bridgeOk || snapshotBusy) return;
@@ -2409,17 +2426,7 @@
         const resp = await fetch("./data/state.json", { cache: "no-cache", signal: AbortSignal.timeout(10000) });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const data = await resp.json();
-        if (state.bridgeOk || (data.generated_at && data.generated_at === state.snapshot?.generated_at)) return;
-        state.snapshot = data;
-        estimates.setSnapshot(data.generated_at, (data.servers || [])
-          .filter(s => s.state === "ok").map(s => [s.address, s.rtt_ms]));
-        if (!state.bridgeOk) {
-          state.servers = Array.isArray(data.servers) ? data.servers : [];
-          updateStats();
-          checkWebQueueOnSnapshot();
-        }
-        renderChips();
-        render();
+        applySnapshot(data);
         if (showToast) toast(`快照已更新（${fmtAgo(data.generated_at)}）`);
       } catch (err) {
         renderChips();
@@ -3370,6 +3377,11 @@
     wireDialogs();
     wireReadouts();
 
+    const preview = $("server-preview");
+    if (preview) {
+      try { applySnapshot(JSON.parse(preview.textContent)); } catch {}
+      preview.remove();
+    }
     fetchSnapshot(false);
     fetchLiveRounds(true);
     if (state.bridgeUrl) pollBridge(true);
