@@ -178,6 +178,8 @@ class LocalLatencyTest(unittest.TestCase):
             self.assertNotIn(b"private", body)
             self.assertEqual(request("OPTIONS")[0], 204)
             self.assertEqual(request(path="/api/state")[0], 403)
+            self.assertEqual(request(site="https://s0yor1n.cv")[0], 200)
+            self.assertEqual(request(site="http://s0yor1n.cv")[0], 403)
             self.assertEqual(request(site="https://evil.example")[0], 403)
             self.assertEqual(request("POST", "/api/queue")[0], 501)
             refresh.assert_not_called()

@@ -6,12 +6,12 @@
 
 **Garry's Mod / Source 服务器监控 · 本机实时挤服 · 回合倒计时 · GOC 奇术终端 · RX 美化资源站**
 
-[![Releases 桌面版下载](https://img.shields.io/badge/Releases-Windows%20桌面版%20v1.11.0-2ea44f?style=for-the-badge&logo=windows)](https://github.com/huyuchengnb-rgb/neoprobe/releases/latest)
-[![GitHub Pages 在线版](https://img.shields.io/badge/GitHub%20Pages-在线网页版-5b4bd6?style=for-the-badge)](https://huyuchengnb-rgb.github.io/neoprobe/)
-[![GOC 奇术终端](https://img.shields.io/badge/GOC%20奇术终端-训练模式-05c9f4?style=for-the-badge)](https://huyuchengnb-rgb.github.io/neoprobe/#goc)
-[![RX 美化资源站](https://img.shields.io/badge/RX%20美化资源站-直连网盘-1f7a4d?style=for-the-badge)](https://huyuchengnb-rgb.github.io/neoprobe/#rx)
+[![Releases 桌面版下载](https://img.shields.io/badge/Releases-Windows%20桌面版%20v1.11.1-2ea44f?style=for-the-badge&logo=windows)](https://github.com/huyuchengnb-rgb/neoprobe/releases/latest)
+[![GitHub Pages 在线版](https://img.shields.io/badge/GitHub%20Pages-在线网页版-5b4bd6?style=for-the-badge)](https://s0yor1n.cv/)
+[![GOC 奇术终端](https://img.shields.io/badge/GOC%20奇术终端-训练模式-05c9f4?style=for-the-badge)](https://s0yor1n.cv/#goc)
+[![RX 美化资源站](https://img.shields.io/badge/RX%20美化资源站-直连网盘-1f7a4d?style=for-the-badge)](https://s0yor1n.cv/#rx)
 
-核心探测与后端采用 **纯 Python 标准库实现**（Python 3.10+），同时提供 **Windows 独立桌面软件版（v1.11.0）** 与 **GitHub Pages 免安装在线网页版** 两个并行版本。
+核心探测与后端采用 **纯 Python 标准库实现**（Python 3.10+），同时提供 **Windows 独立桌面软件版（v1.11.1）** 与 **GitHub Pages 免安装在线网页版** 两个并行版本。
 
 </div>
 
@@ -21,10 +21,10 @@
 
 NeoProbe 提供两套可独立使用、亦可协同桥接的并行形态，界面与核心功能保持同步：
 
-### 版本一：Windows 独立桌面软件版（`v1.11.0`，Releases 下载）
+### 版本一：Windows 独立桌面软件版（`v1.11.1`，Releases 下载）
 
 - **下载地址**：<https://github.com/huyuchengnb-rgb/neoprobe/releases/latest>
-  - 提供免安装单文件 `NeoProbe.exe`（双击即用，无需安装 Python）、完整分发包 `NeoProbe-1.11.0-win64.zip` 以及跨平台单文件包 `neoprobe.pyz`。
+  - 提供免安装单文件 `NeoProbe.exe`（双击即用，无需安装 Python）、完整分发包 `NeoProbe-1.11.1-win64.zip` 以及跨平台单文件包 `neoprobe.pyz`。
 - **原生 WebView2 桌面窗口**：
   - 双击 `NeoProbe.exe` 直接打开原生桌面窗口，**无黑色命令行窗口、不拉起外部浏览器**。
   - 内置单实例互斥锁（重复双击自动唤醒已有窗口，防止多开）、窗口位置与尺寸自动记忆、支持文件下载以及调用系统默认浏览器打开外部链接。
@@ -32,7 +32,7 @@ NeoProbe 提供两套可独立使用、亦可协同桥接的并行形态，界�
   - 本机直发 UDP 并发 A2S 探测（反映真实本机 RTT，默认 15s 自动刷新）。
   - **1 秒 UDP 探测 + 100 毫秒复核**：过滤瞬时假空位，确认空位后自动拉起本机 Garry's Mod 并直连服务器。
   - 自动识别本机 Steam 账号查询 VIP 身份（`identity.php`）、读取可选本机客户端探针（`neoprobe_rounds.json`）及换图/空位节奏统计。
-- **`v1.11.0` 桌面功能**
+- **`v1.11.1` 桌面功能**
   - **内置 GOC 奇术终端（训练模式）**：含能量校准、西蒙符印、密码破解、符文转轮 4 关训练与考试计时，打包内置离线背景音乐（`goc-yuai.mp3`）。
   - **内置 RX 美化资源站**：顶栏直连 `rx.l1ght.xyz` OpenList 接口，支持目录浏览、当前页过滤、全站搜索、一键下载、复制直链及清爽列表/原站视图切换。
   - **后台排队常驻**：挂机挤服期间顶部排队状态条全程常驻，切换到 GOC 练手或浏览下载 RX 美化包均不会中断后台 UDP 抢位。
@@ -41,28 +41,28 @@ NeoProbe 提供两套可独立使用、亦可协同桥接的并行形态，界�
 ### 版本二：GitHub Pages 在线网页版（免安装，浏览器即用）
 
 - **访问入口**：
-  - 主面板：<https://huyuchengnb-rgb.github.io/neoprobe/>
-  - 直达 GOC 奇术终端：<https://huyuchengnb-rgb.github.io/neoprobe/#goc>
-  - 直达 RX 美化资源站：<https://huyuchengnb-rgb.github.io/neoprobe/#rx>
+  - 主面板：<https://s0yor1n.cv/>
+  - 直达 GOC 奇术终端：<https://s0yor1n.cv/#goc>
+  - 直达 RX 美化资源站：<https://s0yor1n.cv/#rx>
 - **云端快照 + 浏览器直连倒计时**：
   - **A2S 状态快照**：由 GitHub Actions 每 5 分钟采集全部服务器的 `INFO / PLAYER / RULES` 快照。网页延迟列只使用本机测量。
   - **回合倒计时实时走秒**：访客浏览器每 10 秒直连 `status.php`，完成时间差补偿后在本地按秒递减。
   - **纯网页守候挤服**：零配置轮询快照，检测到空位时触发响铃 + 桌面通知并调用 `steam://connect/<ip>:<port>`。
   - **同样内置 GOC 奇术终端与 RX 美化资源站**：打开浏览器即可直接练习 GOC 四关考试或检索下载 RX 美化包。
-- **本机延迟（桌面端 v1.11.0 起）**。双击运行新版桌面端并打开网页。若浏览器询问是否允许访问本地网络，请允许。网页按服务器地址匹配本机 A2S 往返时间，未测到或过期显示“—”，按延迟排序时排在末尾。窗口最小化时仍测速，手动暂停后测量会过期。
+- **本机延迟（桌面端 v1.11.1 起）**。双击运行新版桌面端并打开网页。若浏览器询问是否允许访问本地网络，请允许。网页按服务器地址匹配本机 A2S 往返时间，未测到或过期显示“—”，按延迟排序时排在末尾。窗口最小化时仍测速，手动暂停后测量会过期。
 - **网页控制实时挤服**
   - 在本机启动桌面版/CLI 并开启跨域白名单后，点击网页右上角「**本机桥接**」，即可在在线网页中获得 **真实本机 RTT 延迟** 与 **本机 UDP 实时挤服**：
     ```bash
-    NeoProbe.exe --serve --cors-origin https://huyuchengnb-rgb.github.io
+    NeoProbe.exe --serve --cors-origin https://s0yor1n.cv
     # 或使用 Python 源码 / pyz：
-    python -m neoprobe --serve --cors-origin https://huyuchengnb-rgb.github.io
+    python -m neoprobe --serve --cors-origin https://s0yor1n.cv
     ```
 
 ### 双版本核心能力对照
 
-| 模块 | Windows 独立桌面软件版（`v1.11.0`） | GitHub Pages 在线网页版 |
+| 模块 | Windows 独立桌面软件版（`v1.11.1`） | GitHub Pages 在线网页版 |
 | --- | --- | --- |
-| **获取与运行方式** | [Releases 下载](https://github.com/huyuchengnb-rgb/neoprobe/releases/latest) `NeoProbe.exe`，双击原生窗口即用 | 浏览器访问 [在线地址](https://huyuchengnb-rgb.github.io/neoprobe/)，免安装跨平台 |
+| **获取与运行方式** | [Releases 下载](https://github.com/huyuchengnb-rgb/neoprobe/releases/latest) `NeoProbe.exe`，双击原生窗口即用 | 浏览器访问 [在线地址](https://s0yor1n.cv/)，免安装跨平台 |
 | **运行载体** | 原生 WebView2 桌面窗口（无黑框、单实例、记忆窗口） / `--serve` / CLI | 任意现代浏览器 |
 | **服务器状态监控** | 本机直发 UDP 并发探测，默认 15s 自动刷新，显示**真实本机 RTT** | GitHub Actions 每 5 分钟采集 A2S 快照（配合本机桥接可切为本机 UDP） |
 | **对局与回合倒计时** | 每 10 秒拉取 `status.php` 本地走秒 + 可选本机客户端探针 + 空位/换图节奏观测 | 访客浏览器每 10 秒直连 `status.php`，时间差补偿后本地走秒 |
@@ -80,7 +80,7 @@ NeoProbe 提供两套可独立使用、亦可协同桥接的并行形态，界�
 
 ### 1. Windows 桌面软件版（推荐日常使用）
 
-1. 前往 [GitHub Releases](https://github.com/huyuchengnb-rgb/neoprobe/releases/latest) 下载 `NeoProbe.exe`（或 `NeoProbe-1.11.0-win64.zip` 解压）。
+1. 前往 [GitHub Releases](https://github.com/huyuchengnb-rgb/neoprobe/releases/latest) 下载 `NeoProbe.exe`（或 `NeoProbe-1.11.1-win64.zip` 解压）。
 2. 双击 `NeoProbe.exe` 直接弹出原生桌面窗口（源码环境下双击 `start.cmd` 等效于 `python -m neoprobe --desktop`）。
 3. 关闭窗口即完全退出，后台不驻留进程；重复双击会自动激活已打开的窗口。
 
@@ -121,7 +121,7 @@ python -m neoprobe --list --json
 python tools/release.py
 ```
 
-> **本机端口**。桌面管理接口使用随机回环端口。窗口运行时还会在 `127.0.0.1:8778/api/latency` 提供公开服延迟缓存和暂停状态，仅允许项目 Pages 来源和 `http://127.0.0.1:8800` 本地预览读取，无法指定探测目标或操作排队。端口被占用时桌面功能照常运行。完整桥接需单独使用 `--serve` 和来源白名单，默认端口为 8777。
+> **本机端口**。桌面管理接口使用随机回环端口。窗口运行时还会在 `127.0.0.1:8778/api/latency` 提供公开服延迟缓存和暂停状态，仅允许 `https://s0yor1n.cv`、`https://huyuchengnb-rgb.github.io` 和 `http://127.0.0.1:8800` 本地预览读取，无法指定探测目标或操作排队。端口被占用时桌面功能照常运行。完整桥接需单独使用 `--serve` 和来源白名单，默认端口为 8777。
 
 ---
 
@@ -263,7 +263,7 @@ python tools/release.py
 
 ### 性能优化指标
 
-v1.11.0 面板使用 `/api/state?view=panel&since=…` 一次请求检查版本并取得更新，省去面板不使用的历史记录。普通 `/api/state` 仍包含历史记录。两端复用未变化的服务器行，媒体文件按需分块读取。
+v1.11.1 面板使用 `/api/state?view=panel&since=…` 一次请求检查版本并取得更新，省去面板不使用的历史记录。普通 `/api/state` 仍包含历史记录。两端复用未变化的服务器行，媒体文件按需分块读取。
 
 下表为早期版本的历史测试数据。
 
@@ -340,7 +340,7 @@ python tools/scan_ports.py --ports 27000-27900,31000-32000 --timeout 1.6 202.189
 
 ---
 
-## 导出与打包分发（`v1.11.0`）
+## 导出与打包分发（`v1.11.1`）
 
 ```bash
 python tools/release.py            # 一键产出全套成品：exe + pyz + 使用说明 + zip
@@ -349,13 +349,13 @@ python tools/release.py --pyz-only # 未安装 PyInstaller 的环境下仅生成
 
 产物统一输出在 `dist/` 目录：
 
-| 产物文件 | `v1.11.0` 体积 | 说明 |
+| 产物文件 | `v1.11.1` 体积 | 说明 |
 | --- | --- | --- |
 | `NeoProbe.exe` | **15.9 MiB** | Windows 64 位免安装单文件桌面程序，**无需安装 Python**，双击直接打开原生 WebView2 窗口 |
-| `NeoProbe-1.11.0-win64.zip` | **18.6 MiB** | 完整发行压缩包：含 `NeoProbe.exe`、`使用说明.txt`、备用 `neoprobe.pyz` 及技术说明 |
+| `NeoProbe-1.11.1-win64.zip` | **18.6 MiB** | 完整发行压缩包：含 `NeoProbe.exe`、`使用说明.txt`、备用 `neoprobe.pyz` 及技术说明 |
 | `neoprobe.pyz` | **2.9 MiB** | 纯 Python 标准库跨平台单文件归档（需本机已安装 Python 3.10+） |
 
-- **体积构成说明**：`v1.11.0` 将原生 WebView2 桌面壳、完整的 **GOC 奇术终端（含离线背景音乐 `goc-yuai.mp3`）** 与 **RX 美化资源站** 全部打包进了离线资源中（静态资源通过 `sys._MEIPASS` / `pkgutil.get_data` 读取，本地 HTTP 服务支持 `Range` 分片音频流）；因此相比早期纯文本面板，`neoprobe.pyz` 为 2.9 MiB，而内嵌了 CPython 运行时的单文件 `NeoProbe.exe` 为 15.9 MiB。若仅需打包不含额外发行附件的 `.pyz`，也可直接运行 `python tools/pack.py`。
+- **体积构成说明**：`v1.11.1` 将原生 WebView2 桌面壳、完整的 **GOC 奇术终端（含离线背景音乐 `goc-yuai.mp3`）** 与 **RX 美化资源站** 全部打包进了离线资源中（静态资源通过 `sys._MEIPASS` / `pkgutil.get_data` 读取，本地 HTTP 服务支持 `Range` 分片音频流）；因此相比早期纯文本面板，`neoprobe.pyz` 为 2.9 MiB，而内嵌了 CPython 运行时的单文件 `NeoProbe.exe` 为 15.9 MiB。若仅需打包不含额外发行附件的 `.pyz`，也可直接运行 `python tools/pack.py`。
 - **双击与命令行兼容**：
   - 直接双击 `NeoProbe.exe`（无参数）默认等同于 `--desktop`，启动原生 WebView2 桌面窗口。
   - 若在老旧 Win10 上未安装 WebView2 运行时，可根据弹窗引导安装微软官方运行时，或使用 `NeoProbe.exe --serve` 切换为浏览器模式（配合环境变量 `NEOPROBE_NO_BROWSER=1` 可静默启动后台服务）。
@@ -386,7 +386,7 @@ python -m unittest discover -s tests -v
 
 ```text
 neoprobe/
-  __init__.py         包入口与版本号定义（v1.11.0）
+  __init__.py         包入口与版本号定义（v1.11.1）
   __main__.py         CLI 命令行入口
   a2s.py              Source A2S 协议实现（INFO / PLAYER / RULES、分包重组、Challenge 缓存）
   rounds.py           回合接口与目录客户端（status.php / server_catalog.php、时间差补偿、限流退避）
@@ -430,7 +430,7 @@ docs/
 assets/
   neoprobe.ico        Windows 应用图标（含 256/128/64/48/32/16 六种尺寸）
   neoprobe.png        高清 PNG 图标
-dist/                 打包导出产物目录（NeoProbe.exe / NeoProbe-1.11.0-win64.zip / neoprobe.pyz）
+dist/                 打包导出产物目录（NeoProbe.exe / NeoProbe-1.11.1-win64.zip / neoprobe.pyz）
 tests/
   mock_server.py      本地模拟 Source 服务器（Challenge / 分包 / bzip2 压缩）
   mock_rounds_api.py  本地模拟 status.php 回合接口

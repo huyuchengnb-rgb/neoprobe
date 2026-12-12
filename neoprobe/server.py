@@ -98,7 +98,11 @@ class Api:
             return body
 
 
-LATENCY_ORIGINS = frozenset({"https://huyuchengnb-rgb.github.io", "http://127.0.0.1:8800"})
+LATENCY_ORIGINS = frozenset({
+    "https://s0yor1n.cv",
+    "https://huyuchengnb-rgb.github.io",
+    "http://127.0.0.1:8800",
+})
 
 
 def create_latency_server(manager: QueryManager, port: int = 8778) -> ThreadingHTTPServer:
