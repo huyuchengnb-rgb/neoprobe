@@ -1382,11 +1382,11 @@
         <li><b>估算延迟</b>　页面预热后至少采样两次，再显示带 ≈ 的估值。采样不足或数据过期时显示“—”。要测量本机到游戏服的 UDP 延迟，请选择“本机桥接 → 桌面实测”。</li>
         <li><b>回合与战局事件</b>　浏览器约每 10 秒读取一次社区回合接口，倒计时每秒更新。点击“详情”可查看当前模式和事件。</li>
         <li><b>人数与空位</b>　默认来自 GitHub Actions 最近一次采集。请留意“更新于”显示的时间，人数可能已变化。</li>
-        <li><b>进服与挤服</b>　点击“进服”可通过 Steam 连接。满员时，网页依据快照守候。使用完整本机桥接后，默认每秒探测一次，发现空位后隔 100 毫秒复核。</li>
+        <li><b>进服与挤服</b>　点击“进服”可通过 Steam 连接。满员时，网页依据快照守候。使用完整本机桥接后，默认每半秒探测一次，满员转为空位时立即连接。桌面版启用游戏日志后可识别满员并自动重试。</li>
       </ul>
       <div class="ef-actions">
         <a class="ef-btn small" href="https://github.com/huyuchengnb-rgb/neoprobe" target="_blank" rel="noopener">GitHub 项目主页</a>
-        <a class="ef-btn small" href="https://github.com/huyuchengnb-rgb/neoprobe/releases/latest" target="_blank" rel="noopener">下载桌面版 v1.13.0</a>
+        <a class="ef-btn small" href="https://github.com/huyuchengnb-rgb/neoprobe/releases/latest" target="_blank" rel="noopener">下载桌面版 v1.14.0</a>
         <button class="ef-btn small go" id="dlg-about-ok" type="button" data-close>知道了</button>
       </div>
     </div>
@@ -2210,14 +2210,14 @@
         el.hidden = false;
         el.innerHTML = `
           <div class="qb-top">
-            <span class="qb-flag">${q.status === "launching" ? "正在连接" : "自动挤服"}</span>
+            <span class="qb-flag">${q.status === "verifying" ? "等待游戏确认" : q.status === "launching" ? "正在连接" : "自动挤服"}</span>
             <span class="qb-title">${esc(name)}${esc(q.address)}</span>
             <span class="ef-state">${esc(modeTag)}</span>
             <div class="qb-acts">
               ${q.mode !== "bridge" ? `<button class="ef-btn small" type="button" data-act="queue-bridge">连接本机加速</button>` : ""}
               <button class="ef-btn small" type="button" data-act="queue-cli" data-key="${esc(q.address)}">复制 CLI 命令</button>
               <a class="ef-btn small" href="steam://connect/${esc(q.address)}" title="打开 Steam 窗口启用原生排队">Steam 排队</a>
-              ${q.status === "watching" ? '<button class="ef-btn small danger" type="button" data-act="queue-stop">取消排队</button>' : ""}
+              ${q.status !== "launching" ? `<button class="ef-btn small danger" type="button" data-act="queue-stop">${q.status === "verifying" ? "停止重试" : "取消排队"}</button>` : ""}
             </div>
           </div>
           <div class="ef-progress is-unknown" role="progressbar" aria-label="排队探测进行中">
@@ -2225,23 +2225,26 @@
             <span class="ef-field">当前 ${esc(people)} │ 已探测 ${q.attempts || 0} 次 │ 已等 <span class="qb-time">${fmtSec(elapsed)}</span></span>
             <i></i>
           </div>
-          ${(q.reserved || q.mode !== "bridge") ? `<div class="qb-hints">
-            ${q.reserved ? `<span>该服存在预留位，普通玩家在 62 人以上可能无法挤入。</span>` : ""}
-            ${q.mode !== "bridge" ? `<span>网页守候依赖快照更新。需要每秒探测空位时，请连接本机桥接。</span>` : ""}
+          ${(q.status === "verifying" || q.retry_reason || q.reserved || q.mode !== "bridge") ? `<div class="qb-hints">
+            ${q.status === "verifying" ? "<span>请求已发出。停止重试不会断开游戏。</span>" : ""}
+            ${q.retry_reason && q.status === "watching" ? `<span>上次${esc(q.retry_reason)}，继续等位 · 已发起 ${esc(q.handoffs)} 次</span>` : ""}
+            ${q.reserved ? "<span>当前人数较高，剩余位置可能为预留位。</span>" : ""}
+            ${q.mode !== "bridge" ? `<span>网页守候依赖快照更新。需要实时探测空位时，请连接本机桥接。</span>` : ""}
           </div>` : ""}`;
         return;
       }
 
-      if (q.status === "launched") {
+      if (q.status === "launched" || q.status === "connected") {
         el.className = "queue-banner is-launched" + wipe;
         el.hidden = false;
         el.innerHTML = `
           <div class="qb-top">
-            <span class="qb-flag">空位就绪</span>
-            <span class="qb-title">${q.mode === "bridge" ? "已发起连接" : "检测到空位，请确认进服"}：${esc(name)}${esc(q.address)}</span>
+            <span class="qb-flag">${q.status === "connected" ? "游戏已连接" : q.mode === "bridge" ? "请求已发送" : "空位就绪"}</span>
+            <span class="qb-title">${q.status === "connected" ? "目标服" : q.mode === "bridge" ? "未确认进服结果" : "检测到空位，请确认进服"}：${esc(name)}${esc(q.address)}</span>
             <span class="ef-field">当前 ${esc(people)} │ 等了 ${fmtSec(elapsed)} │ 探测 ${q.attempts || 0} 次</span>
             <div class="qb-acts">
-              <a class="ef-btn small go" href="steam://connect/${esc(q.address)}">立即进服</a>
+              ${q.mode !== "bridge" ? `<a class="ef-btn small go" href="steam://connect/${esc(q.address)}">立即进服</a>`
+                : q.status === "launched" ? '<button class="ef-btn small" type="button" data-act="queue-retry">仍然满员，继续挤服</button>' : ""}
               <button class="ef-btn small" type="button" data-act="queue-dismiss">知道了</button>
             </div>
           </div>`;
@@ -2260,6 +2263,7 @@
             <span class="qb-title">${q.status === "failed" ? "本次挤服未完成" : "已取消排队"}</span>
             <span class="ef-field">${meta}</span>
             <div class="qb-acts">
+              ${q.status === "failed" ? '<button class="ef-btn small go" type="button" data-act="queue-retry">重新排队</button>' : ""}
               <button class="ef-btn small" type="button" data-act="queue-dismiss">关闭</button>
             </div>
           </div>`;
@@ -2444,7 +2448,8 @@
         } else if (state.queue && state.queue.mode === "bridge") {
           state.queue = null;
         }
-        const wasQueued = prevStatus === "watching" || prevStatus === "launching";
+        const wasQueued = ["watching", "launching", "verifying"].includes(prevStatus);
+        if (state.queue?.status === "connected" && wasQueued) toast("游戏已连接 " + state.queue.address);
         if (state.queue && state.queue.status === "launched" && wasQueued) {
           playSlotChime();
           notifySlot(`检测到空位 / ${state.queue.address}`, "本机 rxsend整合器 已发出连接请求");
@@ -2799,7 +2804,9 @@
       const btn = e.target.closest("button[data-act]");
       if (!btn) return;
       const act = btn.dataset.act;
-      if (act === "queue-stop") {
+      if (act === "queue-retry" && state.queue && !state.queue.active) {
+        startQueue(state.queue.address);
+      } else if (act === "queue-stop") {
         stopQueue();
       } else if (act === "queue-dismiss") {
         const wasBridge = state.queue && state.queue.mode === "bridge";

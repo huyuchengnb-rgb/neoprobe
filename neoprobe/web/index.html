@@ -127,6 +127,25 @@
       color: var(--ef-ink-2);
     }
 
+    .join-tools {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: .75rem 1.5rem;
+      padding: .75rem 0;
+      border-top: 1px solid var(--ef-rule);
+      margin-top: -.55rem;
+      margin-bottom: .6rem;
+    }
+    .join-tools > div {
+      display: flex;
+      flex: 1 1 24rem;
+      gap: .75rem;
+      align-items: center;
+    }
+    .join-tools button { flex: none; }
+    .join-tools span { font-size: .8rem; color: var(--ef-ink-2); line-height: 1.55; }
+
     /* ---------- 常驻挤服战情条（跨标签保持可见） ---------- */
     .queue-banner {
       display: grid;
@@ -1087,7 +1106,17 @@
     <section id="view-servers">
       <div class="ef-head">
         <h1 class="ef-in-drive">本机监控台 <small>// SERVERS</small></h1>
-        <p>本机直发 UDP 并发探测真实延迟，支持 1 秒实时挤服与 100ms 二次复核自动拉起 Garry's Mod。</p>
+        <p>每 0.5 秒探测目标服。满员转为空位时立即连接，启用游戏日志后，收到满员或超时反馈会继续排队。</p>
+      </div>
+      <div class="join-tools" aria-label="进服准备">
+        <div>
+          <button class="ef-btn small" type="button" id="prepare-launcher" aria-describedby="launcher-note">启动原版</button>
+          <span id="launcher-note">专属加分请登录 Neobreach 并保持运行。</span>
+        </div>
+        <div>
+          <button class="ef-btn small" type="button" id="prepare-game" aria-describedby="retry-note">预启动游戏</button>
+          <span id="retry-note">提前进入游戏主菜单，启用本次控制台日志供挤服失败时自动重试。</span>
+        </div>
       </div>
 
       <div class="telemetry-band">
@@ -1220,7 +1249,7 @@
     <section id="view-goc" hidden>
       <div class="ef-head">
         <h1>GOC 奇术终端 <small>// TRAINING</small></h1>
-        <p>四关单项训练与连考计时（内置离线默认背景音乐），排队挤服期间切过来练手不会中断后台 1 秒 UDP 抢位。</p>
+        <p>四关单项训练与连考计时（内置离线默认背景音乐），排队挤服期间切过来练手不会中断后台排队。</p>
       </div>
       <div class="sub-bar">
         <span class="ef-field">来源：bairen048-design/RXSEND │ B站 小小白仁ovo</span>
@@ -1752,7 +1781,7 @@
         return `<button class="ef-btn small btn-queued" type="button" data-act="queue-stop" data-key="${esc(key)}" title="正在自动挤服，点击取消">排队 ${fmtSec(q.elapsed)}</button>`;
       }
       if (online && max > 0 && players >= max) {
-        return `<button class="ef-btn small btn-queue-act" type="button" data-act="queue" data-key="${esc(key)}" title="服务器已满：每 1 秒 UDP 探测，出现空位并复核后自动进服">挤服</button>`;
+        return `<button class="ef-btn small btn-queue-act" type="button" data-act="queue" data-key="${esc(key)}" title="服务器已满：满员转为空位时立即发起连接">挤服</button>`;
       }
       return `<button class="ef-btn small go" type="button" data-act="join" data-key="${esc(key)}" title="启动游戏并连接该服务器">进服</button>`;
     }
@@ -1846,11 +1875,11 @@
         el.hidden = false;
         el.innerHTML = `
           <div class="qb-top">
-            <span class="qb-flag">${q.status === "launching" ? "正在连接" : "实时挤服"}</span>
+            <span class="qb-flag">${q.status === "verifying" ? "等待游戏确认" : q.status === "launching" ? "正在连接" : "实时挤服"}</span>
             <span class="qb-title">${esc(name)}${esc(q.address)}</span>
             <span class="ef-state">本机 UDP / 每 ${esc(q.interval)} 秒</span>
             <div class="qb-acts">
-              ${q.status === "watching" ? '<button class="ef-btn small danger" type="button" data-act="queue-stop">取消排队</button>' : ""}
+              ${q.status !== "launching" ? `<button class="ef-btn small danger" type="button" data-act="queue-stop">${q.status === "verifying" ? "停止重试" : "取消排队"}</button>` : ""}
             </div>
           </div>
           <div class="ef-progress is-unknown" role="progressbar" aria-label="排队探测进行中">
@@ -1858,22 +1887,26 @@
             <span class="ef-field">当前 ${esc(people)} │ 已探测 ${q.attempts} 次 │ 已等 <span class="qb-time">${fmtSec(q.elapsed)}</span></span>
             <i></i>
           </div>
-          ${(q.reserved || q.last_error) ? `<div class="qb-hints">
-            ${q.reserved ? `<span>该服存在预留位，普通玩家在 62 人以上可能无法挤入。</span>` : ""}
+          ${(q.status === "verifying" || q.retry_reason || q.reserved || q.last_error) ? `<div class="qb-hints">
+            ${q.status === "verifying" ? "<span>请求已发出。停止重试不会断开游戏。</span>" : ""}
+            ${q.retry_reason && q.status === "watching" ? `<span>上次${esc(q.retry_reason)}，继续等位 · 已发起 ${esc(q.handoffs)} 次</span>` : ""}
+            ${q.reserved ? "<span>当前人数较高，剩余位置可能为预留位。</span>" : ""}
             ${q.last_error ? `<span title="${esc(q.last_error)}">探测偶发丢包，已自动重试并继续守候。</span>` : ""}
           </div>` : ""}`;
         return;
       }
 
-      if (q.status === "launched") {
+      if (q.status === "launched" || q.status === "connected") {
         el.className = "queue-banner is-launched" + wipe;
         el.hidden = false;
         el.innerHTML = `
           <div class="qb-top">
-            <span class="qb-flag">空位就绪</span>
-            <span class="qb-title">已请求连接 ${esc(name)}${esc(q.address)}</span>
+            <span class="qb-flag">${q.status === "connected" ? "游戏已连接" : "已发送请求"}</span>
+            <span class="qb-title">${esc(name)}${esc(q.address)}</span>
+            ${q.status === "launched" ? '<span class="ef-field">未确认进服结果</span>' : ""}
             <span class="ef-field">等了 ${fmtSec(q.elapsed)} │ 探测 ${q.attempts} 次</span>
             <div class="qb-acts">
+              ${q.status === "launched" ? '<button class="ef-btn small" type="button" data-act="queue-retry">仍然满员，继续挤服</button>' : ""}
               <button class="ef-btn small go" type="button" data-act="queue-dismiss">知道了</button>
             </div>
           </div>`;
@@ -1892,6 +1925,7 @@
             <span class="qb-title">${q.status === "failed" ? "本次挤服未完成" : "已取消排队"}</span>
             <span class="ef-field">${meta}</span>
             <div class="qb-acts">
+              ${q.status === "failed" ? '<button class="ef-btn small go" type="button" data-act="queue-retry">重新排队</button>' : ""}
               <button class="ef-btn small" type="button" data-act="queue-dismiss">关闭</button>
             </div>
           </div>`;
@@ -1901,7 +1935,7 @@
     async function startQueue(address) {
       const row = state.servers.find((x) => x.address === address) || {};
       const label = row.label || (row.info && row.info.name) || "";
-      toast("已开始实时挤服，确认空位后自动进入");
+      toast("开始监视空位");
       const r = await api("/api/queue", { address, label });
       if (!r.ok) { toast(r.error || "挤服启动失败"); return; }
       if (r.launched) toast(r.message || "服务器有空位，已启动");
@@ -2226,6 +2260,16 @@
       const chip = $("game-chip"), txt = $("game-text");
       const g = state.game;
       if (!g) { txt.textContent = "检测中…"; return; }
+      $("prepare-launcher").disabled = !!g.launcher_running;
+      $("prepare-launcher").textContent = g.launcher_running ? "原版运行中" : "启动原版";
+      $("launcher-note").textContent = g.launcher_running
+        ? "请在 Neobreach 确认登录并保持运行。专属加分以服内结算为准。"
+        : g.launcher_found === false ? "未找到 Neobreach。需要专属加分时，请手动打开原版并登录。"
+        : "专属加分请登录 Neobreach 并保持运行。";
+      $("prepare-game").textContent = g.running ? "复制日志命令" : "预启动游戏";
+      $("retry-note").textContent = g.running
+        ? "若尚未记录日志，在游戏控制台执行 con_logfile console.log 后再挤服。"
+        : "本次记录控制台输出（含聊天），满员可重试。";
       if (g.running) {
         chip.className = "host-link ef-field warn";
         txt.textContent = "运行中";
@@ -2377,7 +2421,8 @@
             if (!r.vip.ok && state.vip && state.vip.ok) { /* keep last good */ }
             else state.vip = r.vip;
           }
-          const wasQueued = prevStatus === "watching" || prevStatus === "launching";
+          const wasQueued = ["watching", "launching", "verifying"].includes(prevStatus);
+          if (state.queue?.status === "connected" && wasQueued) toast("游戏已连接 " + state.queue.address);
           if (state.queue && state.queue.status === "launched" && wasQueued) {
             toast("已请求连接 " + state.queue.address);
           }
@@ -2556,6 +2601,27 @@
     }
 
     $("btn-launch").onclick = () => launchGame(null);
+
+    async function prepareQueue(action) {
+      if (action === "game" && state.game?.running) {
+        try {
+          await navigator.clipboard.writeText("con_logfile console.log");
+          toast("已复制，请在游戏控制台粘贴执行");
+        } catch { toast("在游戏控制台输入 con_logfile console.log"); }
+        return;
+      }
+      const btn = $("prepare-" + action);
+      if (btn.getAttribute("aria-busy") === "true") return;
+      btn.setAttribute("aria-busy", "true");
+      try {
+        const r = await api("/api/queue/prepare", {action});
+        toast(r.ok ? r.message : r.error || "启动失败");
+        setTimeout(poll, 600);
+      } catch { toast("本机服务暂时不可用"); }
+      finally { btn.removeAttribute("aria-busy"); }
+    }
+    $("prepare-launcher").onclick = () => prepareQueue("launcher");
+    $("prepare-game").onclick = () => prepareQueue("game");
 
     $("game-chip").onclick = async () => {
       const g = state.game || {};
@@ -3150,7 +3216,8 @@
     $("queue-banner").addEventListener("click", async (e) => {
       const btn = e.target.closest("button[data-act]");
       if (!btn) return;
-      if (btn.dataset.act === "queue-stop") stopQueue();
+      if (btn.dataset.act === "queue-retry" && state.queue && !state.queue.active) startQueue(state.queue.address);
+      else if (btn.dataset.act === "queue-stop") stopQueue();
       else if (btn.dataset.act === "queue-dismiss") {
         const banner = $("queue-banner");
         banner.classList.remove("ef-in-wipe");

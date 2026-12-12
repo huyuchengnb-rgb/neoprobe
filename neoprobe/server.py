@@ -378,6 +378,16 @@ def make_handler(api: Api, cors_origins=()):
                 )
                 return self._json({"ok": True, **api.m.snapshot()["rounds_meta"]})
 
+            if url.path == "/api/queue/prepare":
+                # Local UI only. A CORS bridge cannot launch other applications.
+                port = self.server.server_address[1]
+                origins = {f"http://{host}:{port}" for host in ("localhost", "127.0.0.1", "[::1]")}
+                if (self.client_address[0] not in ("127.0.0.1", "::1")
+                        or self.headers.get("Origin") not in origins
+                        or self.headers.get_content_type() != "application/json"):
+                    return self._err("请在本机整合器中操作", 403)
+                return self._json(api.m.prepare_queue(body.get("action")))
+
             if url.path == "/api/launch":
                 address = str(body.get("address") or "").strip() or None
                 dry = bool(body.get("dry_run"))

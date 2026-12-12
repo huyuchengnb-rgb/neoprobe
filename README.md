@@ -6,7 +6,7 @@
 
 **Garry's Mod / Source 服务器监控与自动挤服**
 
-[**打开网页版**](https://s0yor1n.cv/)　·　[**下载 Windows 桌面版 v1.13.0**](https://github.com/huyuchengnb-rgb/neoprobe/releases/latest)　·　[GOC 奇术终端](https://s0yor1n.cv/#goc)　·　[RX 美化资源站](https://s0yor1n.cv/#rx)
+[**打开网页版**](https://s0yor1n.cv/)　·　[**下载 Windows 桌面版 v1.14.0**](https://github.com/huyuchengnb-rgb/neoprobe/releases/latest)　·　[GOC 奇术终端](https://s0yor1n.cv/#goc)　·　[RX 美化资源站](https://s0yor1n.cv/#rx)
 
 </div>
 
@@ -26,7 +26,7 @@
 | --- | --- | --- |
 | 直接看服、估算延迟 | 打开[网页版](https://s0yor1n.cv/)，无需安装程序或授权本地网络 | 浏览器估算延迟，人数和空位来自最近的服务器快照 |
 | 在网页看本机实测延迟 | 运行桌面版，在网页选择 **本机桥接 → 桌面实测**，允许浏览器访问本地网络 | 本机向公开游戏服发送 A2S 查询，网页读取测量结果 |
-| 满服时自动尝试进服 | 在[桌面版](https://github.com/huyuchengnb-rgb/neoprobe/releases/latest)点击 **挤服**，或使用下方的完整桥接 | 默认每 **1 秒**探测一次，发现空位后隔 **100 毫秒**复核，确认后向 Steam 发起连接 |
+| 满服时自动尝试进服 | 在[桌面版](https://github.com/huyuchengnb-rgb/neoprobe/releases/latest)点击 **挤服**，或使用下方的完整桥接 | 默认每 **0.5 秒**探测一次，刚从满员降下来时立即请求连接。预启动游戏后，收到满员或超时反馈可自动继续等位 |
 
 网页也支持点击 **挤服** 守候空位。网页守候依赖快照更新，请留意面板上的采集时间。挤服期间可以切到 [GOC 训练](https://s0yor1n.cv/#goc) 或 [RX 资源](https://s0yor1n.cv/#rx)，队列仍会运行。
 
@@ -59,7 +59,7 @@
 
 ### 1. Windows 桌面软件版（推荐日常使用）
 
-1. 前往 [GitHub Releases](https://github.com/huyuchengnb-rgb/neoprobe/releases/latest) 下载并解压 **Windows 完整包**（`rxsend-1.13.0-win64.zip`）。
+1. 前往 [GitHub Releases](https://github.com/huyuchengnb-rgb/neoprobe/releases/latest) 下载并解压 **Windows 完整包**（`rxsend-1.14.0-win64.zip`）。
 2. 双击 `rxsend整合器.exe`。也可以单独下载并双击 `rxsend.exe`，两个文件的内容相同。
 3. 关闭窗口即完全退出，后台不驻留进程；重复双击会自动激活已打开的窗口。
 
@@ -85,7 +85,7 @@ python -m neoprobe a.com:27015 b.com:27016 202.189.23.252:27045
 python -m neoprobe --launch 1.2.3.4:27015 --dry-run
 python -m neoprobe --launch 1.2.3.4:27015
 
-# 7) 自动挤服：满员时持续探测，出现空位并复核通过后自动启动进服
+# 7) 自动挤服：满员时持续探测，满员转为空位时立即发起连接
 python -m neoprobe --queue 43.249.193.77:27076 --dry-run
 python -m neoprobe --queue 43.249.193.77:27076
 
@@ -111,7 +111,7 @@ python tools/release.py
 - **实时 A2S 状态**：在线/离线、人数 `X/Y`、本机真实延迟（多次采样取最优 RTT）、当前地图、Gamemode、VAC 状态。
 - **回合与倒计时列**：显示回合阶段 + 本地走秒倒计时 + 剩余局数；已收录但未开局的服显示「空闲 · 无对局」，未上报的服如实显示「未上报 / `—`」并提供空位节奏与本图持续时长参考。
 - **展开服务器详情**：查看游戏模式、当前回合模式与战局事件，以及在线玩家、服务器规则和进服命令。回合模式与事件随 `status.php` 更新，过期后清除。
-- **一键进服与自动挤服**：未满员显示「进服」（直接拉起 GMod 并 `+connect`），满员自动变为橙色「挤服」（顶部横幅显示人数、探测次数和等待时长，确认空位后自动发起连接）。
+- **一键进服与自动挤服**：未满员显示「进服」（直接拉起 GMod 并 `+connect`），满员自动变为「挤服」（顶部横幅显示人数、探测次数和等待时长，确认空位后自动发起连接）。
 - **GOC 奇术终端（训练模式）**：顶栏一键切换，内置能量校准、西蒙符印、密码破解、符文转轮 4 关训练与考试计时及背景音乐。
 - **RX 美化资源站**：顶栏一键切换，直连 `rx.l1ght.xyz` OpenList 接口，支持目录树浏览、当前目录过滤、全站搜索、目录说明查看、一键下载、复制直链与原站视图切换。
 - **游戏状态与身份标签**：顶栏实时显示本机 GMod 路径与运行状态（找不到时可手动指定）；右上角显示 `VIP` / `普通用户` 身份标签与剩余天数。
@@ -154,7 +154,7 @@ python tools/release.py
 | `--vip-expire DATE` | 登记本地 VIP 到期日（`YYYY-MM-DD`），传入空字符串 `""` 清除 |
 | `--vip-api URL` | 自定义身份接口地址，默认由 `--rounds-api` 推导 |
 | `--queue ADDR` | 自动挤服：持续监视满员服务器，确认空位后自动进服 |
-| `--queue-interval SEC` | 挤服 UDP 探测间隔秒数，默认 `1` |
+| `--queue-interval SEC` | 挤服 UDP 探测间隔秒数，默认及最小值为 `0.5` |
 | `--game` | 仅打印本机 Garry's Mod 与 Steam 的检测结果 |
 
 ---
@@ -190,11 +190,14 @@ python tools/release.py
 | Steam 客户端未启动 | 先拉起 Steam 客户端，提示完成登录后再次点击 |
 | 未找到 Garry's Mod | 报错并提示手动指定路径（可在面板顶部「游戏状态」栏直接填写） |
 
-### 3. 本机实时挤服
+### 3. 本机实时挤服与原版加分
 
-点击满员服务器的「挤服」，或执行 `rxsend整合器.exe --queue ADDR`，会立即开始探测。默认每 **1 秒**查询一次，发现空位后隔 **100 毫秒**再查询，确认后向 Steam 发起连接。探测复用 UDP 会话和 A2S challenge。首次探测使用完整超时，随后根据实际往返耗时缩短首轮超时。丢包时换用新的会话，并以完整超时重试。连续失败时逐步延长等待。
+1. 需要专属加分时，点击 **启动原版**，在 Neobreach 中确认 Steam 身份并保持它运行。整合器只检查原版进程，无法确认登录或积分到账。奖励由原版与服务器处理。
+2. 登录 Steam 后点击 **预启动游戏**，等游戏进入主菜单。此入口为本次启动添加 `-condebug`，控制台输出会保存在本机 `garrysmod/console.log`，可能包含聊天信息。如果游戏已经运行，可点 **复制日志命令**，在游戏控制台执行 `con_logfile console.log`。普通的 **启动游戏** 按钮不改日志选项。
+3. 点击满员服的 **挤服**。同一时间只跟踪一个目标，默认每 0.5 秒探测一次。上一条有效响应在 1.5 秒内、人数已满且容量未变时，发现空位立即连接。首次查询就有空位或样本不连续时，仍隔 100 毫秒复核。
+4. 已在运行的游戏通过 Steam 接到切服请求后，整合器仅在本机读取该次请求之后的新增日志。识别到目标服明确返回满员或连接超时后，分别等待 2、4、6 秒再重新探测，最多发起 4 次连接。预留位、其他拒绝、切服和取消会停止重试。点击 **停止重试** 不会断开游戏。
 
-提前打开 Steam 和 Garry’s Mod，可以省下空位出现后的冷启动时间。空位由服务器分配，预留位规则依然生效。同一时间监视一台服务器。
+未启用日志或未收到可识别反馈时，面板显示 **已发送请求**，不再自动发送连接。若仍然满员，可点 **仍然满员，继续挤服**。**游戏已连接** 表示客户端报告已连接至目标地址，后续加载、入场和加分仍取决于服务器。纯网页守候使用快照，完整桥接可使用本机排队。
 
 ### 4. 身份 / VIP 查询与排查记录
 
@@ -242,7 +245,7 @@ python tools/release.py
 
 ### 性能优化指标
 
-v1.13.0 面板使用 `/api/state?view=panel&since=…` 一次请求检查版本并取得更新，省去面板不使用的历史记录。普通 `/api/state` 仍包含历史记录。两端复用未变化的服务器行，媒体文件按需分块读取。
+v1.14.0 面板使用 `/api/state?view=panel&since=…` 一次请求检查版本并取得更新，省去面板不使用的历史记录。普通 `/api/state` 仍包含历史记录。两端复用未变化的服务器行，媒体文件按需分块读取。
 
 下表为早期版本的历史测试数据。
 
@@ -268,7 +271,7 @@ v1.13.0 面板使用 `/api/state?view=panel&since=…` 一次请求检查版本�
 | **`A2S_RULES` 查询** | 每次刷新全表时无条件附带查询（每台服多 2 个 RTT） | 列表刷新只查 `INFO`，仅在点开服务器详情时按需查 `RULES` |
 | **回合数据轮询** | 固定 2 秒轮询，忽略服务端限流 | 默认 10 秒轮询，严格遵守 `retry_after` 退避，前端本地按秒走秒 |
 | **启动前进程判定** | 单次点击触发约 9 次全系统进程枚举 | 后台单次 Toolhelp 快照 + PID 缓存快路径 |
-| **自动挤服机制** | 5 秒探测窗口 + 单次采样，读到空位立刻拉起 | **1 秒探测 + 100 毫秒复核**，探测报错与真实空位严格区分 |
+| **自动挤服机制** | 5 秒探测窗口 + 单次采样，读到空位立刻拉起 | **0.5 秒探测**，刚从满员降下来时直接请求连接。识别到满员或超时可继续排队 |
 
 ---
 
@@ -320,22 +323,22 @@ python tools/scan_ports.py --ports 27000-27900,31000-32000 --timeout 1.6 202.189
 
 ---
 
-## 导出与打包分发（`v1.13.0`）
+## 导出与打包分发（`v1.14.0`）
 
 ```bash
 python tools/release.py            # 一键产出全套成品：exe + pyz + 使用说明 + zip
 python tools/release.py --pyz-only # 未安装 PyInstaller 的环境下仅生成 .pyz
 ```
 
-构建产物保存在 `dist/` 目录。GitHub 下载项使用短文件名 `rxsend.exe`、`rxsend.pyz` 和 `rxsend-1.13.0-win64.zip`，压缩包内保留完整中文名。
+构建产物保存在 `dist/` 目录。GitHub 下载项使用短文件名 `rxsend.exe`、`rxsend.pyz` 和 `rxsend-1.14.0-win64.zip`，压缩包内保留完整中文名。
 
-| 产物文件 | `v1.13.0` 体积 | 说明 |
+| 产物文件 | `v1.14.0` 体积 | 说明 |
 | --- | --- | --- |
 | `rxsend整合器.exe` | **16.1 MiB** | Windows 64 位免安装单文件桌面程序，**无需安装 Python**，双击直接打开原生 WebView2 窗口 |
-| `rxsend整合器-1.13.0-win64.zip` | **19.0 MiB** | 完整发行压缩包：含 `rxsend整合器.exe`、`使用说明.txt`、备用 `rxsend整合器.pyz` 及技术说明 |
+| `rxsend整合器-1.14.0-win64.zip` | **19.0 MiB** | 完整发行压缩包：含 `rxsend整合器.exe`、`使用说明.txt`、备用 `rxsend整合器.pyz` 及技术说明 |
 | `rxsend整合器.pyz` | **3.1 MiB** | 纯 Python 标准库跨平台单文件归档（需本机已安装 Python 3.10+） |
 
-- **体积构成说明**：`v1.13.0` 将原生 WebView2 桌面壳、完整的 **GOC 奇术终端（含离线背景音乐 `goc-yuai.mp3`）** 与 **RX 美化资源站** 全部打包进了离线资源中（静态资源通过 `sys._MEIPASS` / `pkgutil.get_data` 读取，本地 HTTP 服务支持 `Range` 分片音频流）；因此相比早期纯文本面板，`rxsend整合器.pyz` 为 3.1 MiB，而内嵌了 CPython 运行时的单文件 `rxsend整合器.exe` 为 16.1 MiB。若仅需打包不含额外发行附件的 `.pyz`，也可直接运行 `python tools/pack.py`。
+- **体积构成说明**：`v1.14.0` 将原生 WebView2 桌面壳、完整的 **GOC 奇术终端（含离线背景音乐 `goc-yuai.mp3`）** 与 **RX 美化资源站** 全部打包进了离线资源中（静态资源通过 `sys._MEIPASS` / `pkgutil.get_data` 读取，本地 HTTP 服务支持 `Range` 分片音频流）；因此相比早期纯文本面板，`rxsend整合器.pyz` 为 3.1 MiB，而内嵌了 CPython 运行时的单文件 `rxsend整合器.exe` 为 16.1 MiB。若仅需打包不含额外发行附件的 `.pyz`，也可直接运行 `python tools/pack.py`。
 - **双击与命令行兼容**：
   - 直接双击 `rxsend整合器.exe`（无参数）默认等同于 `--desktop`，启动原生 WebView2 桌面窗口。
   - 若在老旧 Win10 上未安装 WebView2 运行时，可根据弹窗引导安装微软官方运行时，或使用 `rxsend整合器.exe --serve` 切换为浏览器模式（配合环境变量 `NEOPROBE_NO_BROWSER=1` 可静默启动后台服务）。
@@ -350,10 +353,10 @@ python tools/release.py --pyz-only # 未安装 PyInstaller 的环境下仅生成
 
 ```bash
 python -m unittest discover -s tests -v
-node --test tests/test_web_latency.cjs
+node --test tests/test_web_latency.cjs tests/test_round_events.cjs
 ```
 
-- **测试覆盖范围（共 112 个用例）**：地址解析（IPv4 / 域名 / IPv6 / `steam://`）、Challenge 握手、分包重组、压缩分包、玩家列表、服务器规则、超时与端口关闭、Gamemode 推断、回合解析与时间差补偿、限流退避、服务器目录同步、本机客户端探针读取、换图与空位节奏观测、启动命令构造、GMod 路径归一化（根目录 / `gmod.exe` / `bin\win64`）、挤服状态机、VIP 字段兼容与日期解析、GitHub Pages 静态快照构建及本机桥接 CORS 校验。
+- **测试覆盖范围**：地址解析（IPv4 / 域名 / IPv6 / `steam://`）、Challenge 握手、分包重组、压缩分包、玩家列表、服务器规则、超时与端口关闭、Gamemode 推断、回合解析与时间差补偿、限流退避、服务器目录同步、本机客户端探针读取、换图与空位节奏观测、启动命令构造、GMod 路径归一化（根目录 / `gmod.exe` / `bin\win64`）、挤服状态机、VIP 字段兼容与日期解析、GitHub Pages 静态快照构建及本机桥接 CORS 校验。
 - **本地模拟回合接口测试**：
   ```bash
   python tests/mock_rounds_api.py 8799
@@ -367,14 +370,15 @@ node --test tests/test_web_latency.cjs
 
 ```text
 neoprobe/
-  __init__.py         包入口与版本号定义（v1.13.0）
+  __init__.py         包入口与版本号定义（v1.14.0）
   __main__.py         CLI 命令行入口
   a2s.py              Source A2S 协议实现（INFO / PLAYER / RULES、分包重组、Challenge 缓存）
   rounds.py           回合接口与目录客户端（status.php / server_catalog.php、时间差补偿、限流退避）
   clientstate.py      本机客户端探针读取（neoprobe_rounds.json 打分挑选）
   slots.py            空位与换图节奏观测（按玩家名单对比统计）
   launch.py           游戏定位与启动（注册表 / libraryfolders.vdf / 进程快照与 PID 快路径）
-  queue.py            自动挤服状态机（满员监视 → 100 毫秒空位复核 → 自动拉起进服）
+  queue.py            满员监视、连接与重试
+  connection.py       识别游戏连接反馈，只读本次请求后的新增日志
   vip.py              身份查询（本机 SteamID64 定位 / identity.php / 到期字段自适应与本地登记）
   public_servers.py   桌面初始清单与网页公开服务器列表
   manager.py          清单持久化 + 后台并发查询 + 回合轮询 + 游戏状态缓存
@@ -415,7 +419,7 @@ assets/
   rxsend.ico        Windows 应用图标（含 16–256 像素，十种尺寸）
   rxsend.png        高清 PNG 图标
   web-preview.png     GitHub 首页的网页版预览
-dist/                 打包导出产物目录（rxsend整合器.exe / rxsend整合器-1.13.0-win64.zip / rxsend整合器.pyz）
+dist/                 打包导出产物目录（rxsend整合器.exe / rxsend整合器-1.14.0-win64.zip / rxsend整合器.pyz）
 tests/
   mock_server.py      本地模拟 Source 服务器（Challenge / 分包 / bzip2 压缩）
   mock_rounds_api.py  本地模拟 status.php 回合接口

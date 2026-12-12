@@ -339,6 +339,29 @@ def is_steam_running(processes: set[str] | None = None) -> bool:
     return steam_pid() is not None
 
 
+def neobreach_path() -> Path | None:
+    base = os.environ.get("LOCALAPPDATA")
+    if not IS_WINDOWS or not base or not os.path.isabs(base):
+        return None
+    exe = Path(base) / "Neomio" / "Neobreach.exe"
+    return exe if exe.is_file() else None
+
+
+def open_neobreach() -> dict:
+    # Only the original launcher can establish its own login and reward session.
+    if "neobreach.exe" in _process_names():
+        return {"ok": True, "message": "Neobreach 已运行，请在原版中确认登录"}
+    exe = neobreach_path()
+    if not exe:
+        return {"ok": False, "error": "未找到原版 Neobreach，请手动打开并登录"}
+    try:
+        _spawn([str(exe)], cwd=str(exe.parent))
+    except OSError as exc:
+        return {"ok": False, "error": f"原版启动失败：{exc}"}
+    invalidate_process_cache()
+    return {"ok": True, "message": "已请求打开 Neobreach，请确认登录并保持运行"}
+
+
 def game_status(configured_gmod: str = "") -> dict:
     """面板顶部展示用：一次快照给全所有信息。"""
     running = game_pid() is not None
@@ -349,6 +372,8 @@ def game_status(configured_gmod: str = "") -> dict:
         "found": bool(path),
         "running": running,
         "steam_running": steam_up,
+        "launcher_running": _cached_pid("neobreach", ("neobreach",)) is not None,
+        "launcher_found": bool(neobreach_path()),
         "steam_exe": find_steam_exe(),
         "libraries": steam_libraries(),
     }
@@ -408,9 +433,12 @@ def _open_uri(uri: str) -> bool:
 
 
 def launch(address: str | None = None, configured_gmod: str = "",
-           dry_run: bool = False) -> dict:
+           dry_run: bool = False, *, prepare_queue: bool = False) -> dict:
     """启动游戏；带 address 时直接进服。返回 {ok, action, message, command, ...}。"""
     names = _process_names()
+
+    if prepare_queue and (address or is_game_running(names)):
+        return {"ok": False, "error": "游戏已在运行时，请在游戏控制台输入 con_logfile console.log 启用本次连接记录"}
 
     # 1) 游戏已在运行 + 指定了服务器 → 让 Steam 切服（和原版一致）
     if address and is_game_running(names):
@@ -439,6 +467,8 @@ def launch(address: str | None = None, configured_gmod: str = "",
                 "error": "未找到 Garry's Mod（gmod.exe / gmod_win64.exe），请在设置里指定安装目录"}
 
     argv = build_game_argv(gmod, address)
+    if prepare_queue:
+        argv.append("-condebug")
     if dry_run:
         return {"ok": True, "action": "spawn", "command": subprocess.list2cmdline(argv),
                 "argv": argv, "gmod_path": gmod,

@@ -396,7 +396,7 @@ class QueryManager:
         self._vip_stop.set()
         with self._lock:
             if self._queue:
-                self._queue.stop("程序退出")
+                self._queue.stop("程序退出", shutdown=True)
         self._pool.shutdown(wait=False, cancel_futures=True)
 
     # ------------------------------------------------------------ 空位观测（挤服用）
@@ -594,6 +594,16 @@ class QueryManager:
                                dry_run=dry_run)
         launch.invalidate_process_cache()
         self.game_info(ttl=0)          # 立刻反映"已启动"，别等后台线程下一轮
+        return result
+
+    def prepare_queue(self, action: str) -> dict:
+        if action == "launcher":
+            result = launch.open_neobreach()
+        elif action == "game":
+            result = launch.launch(configured_gmod=self.gmod_path, prepare_queue=True)
+        else:
+            return {"ok": False, "error": "未知的准备选项"}
+        self.game_info(ttl=0)
         return result
 
     # ------------------------------------------------------------ 身份 / VIP

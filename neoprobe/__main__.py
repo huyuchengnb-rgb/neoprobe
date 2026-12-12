@@ -312,6 +312,10 @@ def _run_queue(args) -> int:
             body = (f"{players}/{cap}" if players is not None else "—")
             line = (f"{head}  {C.cyan(body)}  {C.dim('探测')} {snap['attempts']:>3}"
                     f"  {C.dim('已等')} {_fmt_elapsed(snap['elapsed'])}")
+            if snap["status"] == "verifying":
+                line += "  · 等待游戏确认"
+            elif snap.get("retry_reason"):
+                line += "  · " + snap["retry_reason"] + "，继续等位"
             if snap.get("reserved"):
                 line += C.yellow("  · 有预留位")
             if line != last_line:
@@ -325,8 +329,8 @@ def _run_queue(args) -> int:
 
     snap = watcher.snapshot()
     print("\r" + " " * (len(last_line) + 10), end="\r")
-    if snap["status"] == "launched":
-        print(C.green("✓ ") + (snap.get("message") or "已进入服务器"))
+    if snap["status"] in ("launched", "connected"):
+        print(C.green("✓ ") + (snap.get("message") or "已发送连接请求"))
         res = snap.get("result") or {}
         if res.get("command"):
             print(C.dim("命令: ") + res["command"])

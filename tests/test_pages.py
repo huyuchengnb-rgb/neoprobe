@@ -220,6 +220,28 @@ class _DummyManager:
 
 
 class ServerCorsTest(unittest.TestCase):
+    def test_queue_preparation_is_local_ui_only(self):
+        mgr = _DummyManager()
+        from unittest.mock import Mock
+        mgr.prepare_queue = Mock(return_value={"ok": True})
+        api = server.Api(mgr)
+        remote = "https://s0yor1n.cv"
+        with ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(api, [remote])) as httpd:
+            port = httpd.server_port
+            threading.Thread(target=httpd.serve_forever, daemon=True).start()
+            try:
+                conn = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
+                for origin, status in ((remote, 403), ("null", 403), (f"http://127.0.0.1:{port}", 200)):
+                    conn.request("POST", "/api/queue/prepare", json.dumps({"action": "launcher"}),
+                                 {"Content-Type": "application/json", "Origin": origin})
+                    response = conn.getresponse()
+                    response.read()
+                    self.assertEqual(response.status, status)
+                conn.close()
+                mgr.prepare_queue.assert_called_once_with("launcher")
+            finally:
+                httpd.shutdown()
+
     def test_cors_allows_configured_origin_and_pna_only(self):
         api = server.Api(_DummyManager())
         httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(
