@@ -1,4 +1,4 @@
-"""一条命令产出可交付的成品：dist/rxsend整合工具.exe + dist/rxsend整合工具-<版本>-win64.zip
+"""一条命令产出可交付的成品：dist/rxsend整合器.exe + dist/rxsend整合器-<版本>-win64.zip
 
     python tools/release.py            # 打包 exe + 说明 + zip
     python tools/release.py --pyz-only # 只出 .pyz（不装 PyInstaller 的环境）
@@ -23,11 +23,11 @@ ASSETS = ROOT / "assets"
 ICON = ASSETS / "rxsend.ico"
 
 HELP_TEXT = """\
-rxsend整合工具 —— 服务器监控面板
+rxsend整合器 —— 服务器监控面板
 ==========================
 
 【怎么看】
-  双击 rxsend整合工具.exe，直接弹出一个窗口。
+  双击 rxsend整合器.exe，直接弹出一个窗口。
   没有黑色命令行窗口，也不用打开浏览器 —— 它自己就是一个桌面程序。
 
 【怎么关】
@@ -58,12 +58,12 @@ rxsend整合工具 —— 服务器监控面板
   · 弹窗提示缺少 WebView2 运行时（老 Win10 才会）→ 装一次即可，微软官方：
         https://go.microsoft.com/fwlink/p/?LinkId=2124703
     装不了的话可以改用浏览器模式（会自动打开浏览器）：
-        rxsend整合工具.exe --serve
+        rxsend整合器.exe --serve
   · 想指定 Garry's Mod 路径：
-        rxsend整合工具.exe --desktop --gmod "D:\\SteamLibrary\\steamapps\\common\\GarrysMod"
+        rxsend整合器.exe --desktop --gmod "D:\\SteamLibrary\\steamapps\\common\\GarrysMod"
   · 没装 Steam / 装在别的盘也能用，只是「进服」会提示找不到游戏。
   · 命令行功能（--vip / --queue / --json / 单次查询）在
-    「备用-py版本」里：python rxsend整合工具.pyz --help
+    「备用-py版本」里：python rxsend整合器.pyz --help
 
 【回合倒计时是怎么来的（重要）】
   数据来自社区接口 status.php（和原启动器同一个地址、同一套字段），
@@ -103,7 +103,7 @@ def build_icon() -> None:
 
 
 def build_pyz() -> Path | None:
-    out = DIST / "rxsend整合工具.pyz"
+    out = DIST / "rxsend整合器.pyz"
     if run([sys.executable, str(ROOT / "tools" / "pack.py")]) != 0 or not out.exists():
         return None
     return out
@@ -120,7 +120,7 @@ def build_exe() -> Path | None:
     # 界面在 WebView2 里渲染，所以要把 pywebview 连同它自带的 WebView2 组件一起收进去。
     cmd = [
         sys.executable, "-m", "PyInstaller", "--noconfirm", "--onefile", "--windowed",
-        "--name", "rxsend整合工具",
+        "--name", "rxsend整合器",
         "--distpath", str(DIST), "--workpath", str(BUILD), "--specpath", str(BUILD),
         "--paths", str(ROOT),
         "--add-data", f"{ROOT / 'neoprobe' / 'web'};neoprobe/web",
@@ -132,7 +132,7 @@ def build_exe() -> Path | None:
     ]
     if ICON.exists():
         cmd[-1:-1] = ["--icon", str(ICON)]
-    exe = DIST / "rxsend整合工具.exe"
+    exe = DIST / "rxsend整合器.exe"
     if run(cmd) != 0:
         raise RuntimeError("打包失败，已停止导出以免混入旧版程序。")
     return exe if exe.exists() else None
@@ -146,7 +146,7 @@ def make_zip(exe: Path | None, pyz: Path | None) -> Path | None:
     except Exception:
         pass
 
-    target = DIST / f"rxsend整合工具-{version}-win64.zip"
+    target = DIST / f"rxsend整合器-{version}-win64.zip"
     if target.exists():
         target.unlink()
 
@@ -155,20 +155,20 @@ def make_zip(exe: Path | None, pyz: Path | None) -> Path | None:
 
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
         if exe and exe.exists():
-            zf.write(exe, "rxsend整合工具.exe")
+            zf.write(exe, "rxsend整合器.exe")
         if pyz:
-            zf.write(pyz, "备用-py版本/rxsend整合工具.pyz")
+            zf.write(pyz, "备用-py版本/rxsend整合器.pyz")
             # 这份 cmd 是给"只有 Python、拿不到 exe"的人用的，直接跑同目录的 pyz
             cmd_text = (
                 "@echo off\r\n"
                 "chcp 65001 >nul\r\n"
                 'cd /d "%~dp0"\r\n'
-                "echo 正在启动 rxsend整合工具 ...\r\n"
-                "python rxsend整合工具.pyz --desktop\r\n"
+                "echo 正在启动 rxsend整合器 ...\r\n"
+                "python rxsend整合器.pyz --desktop\r\n"
                 "if errorlevel 1 (\r\n"
                 "  echo.\r\n"
                 "  echo 启动失败：需要 Python 3.10+ 并已加入 PATH。\r\n"
-                "  echo 也可以直接双击上一层的 rxsend整合工具.exe（窗口版，不需要 Python）。\r\n"
+                "  echo 也可以直接双击上一层的 rxsend整合器.exe（窗口版，不需要 Python）。\r\n"
                 "  pause\r\n"
                 ")\r\n"
             )

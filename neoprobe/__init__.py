@@ -1,4 +1,4 @@
-"""rxsend整合工具 —— 任意地址的 Garry's Mod / Source 服务器探测工具。
+"""rxsend整合器 —— 任意地址的 Garry's Mod / Source 服务器探测工具。
 
 用法：
     python -m neoprobe 1.2.3.4:27015                     单次查询
@@ -19,5 +19,5 @@ for _stream in (sys.stdout, sys.stderr):
     except (AttributeError, ValueError):
         pass
 
-APP_TITLE = "rxsend整合工具"
-__version__ = "1.12.0"
+APP_TITLE = "rxsend整合器"
+__version__ = "1.12.1"

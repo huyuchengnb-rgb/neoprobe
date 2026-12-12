@@ -1,18 +1,18 @@
 <div align="center">
 
-<img src="assets/rxsend.png" alt="rxsend整合工具 Logo" width="72" height="72" />
+<img src="assets/rxsend.png" alt="rxsend整合器 Logo" width="72" height="72" />
 
-# rxsend整合工具
+# rxsend整合器
 
 **Garry's Mod / Source 服务器监控与自动挤服**
 
-[**打开网页版**](https://s0yor1n.cv/)　·　[**下载 Windows 桌面版 v1.12.0**](https://github.com/huyuchengnb-rgb/neoprobe/releases/latest)　·　[GOC 奇术终端](https://s0yor1n.cv/#goc)　·　[RX 美化资源站](https://s0yor1n.cv/#rx)
+[**打开网页版**](https://s0yor1n.cv/)　·　[**下载 Windows 桌面版 v1.12.1**](https://github.com/huyuchengnb-rgb/neoprobe/releases/latest)　·　[GOC 奇术终端](https://s0yor1n.cv/#goc)　·　[RX 美化资源站](https://s0yor1n.cv/#rx)
 
 </div>
 
 打开[服务器列表](https://s0yor1n.cv/)，选择 **有空位**，按人数、地图或延迟挑服。列表显示回合模式、剩余时间和战局事件。点击 **详情** 可查看玩家名单和服务器规则。
 
-[![rxsend整合工具 网页版预览，包含服务器人数、估算延迟、回合模式和战局事件](assets/web-preview.png)](https://s0yor1n.cv/)
+[![rxsend整合器 网页版预览，包含服务器人数、估算延迟、回合模式和战局事件](assets/web-preview.png)](https://s0yor1n.cv/)
 
 *上图是界面截图。点击图片查看最新数据。*
 
@@ -48,7 +48,7 @@
 在程序所在目录执行以下命令。单独下载 EXE 的用户请将命令中的文件名换成 `rxsend.exe`。然后打开[网页版](https://s0yor1n.cv/)，选择 **本机桥接 → 连接并同步**。只看网页估算时无需运行此命令。
 
 ```powershell
-.\rxsend整合工具.exe --serve --cors-origin https://s0yor1n.cv
+.\rxsend整合器.exe --serve --cors-origin https://s0yor1n.cv
 ```
 
 ---
@@ -57,14 +57,14 @@
 
 ### 1. Windows 桌面软件版（推荐日常使用）
 
-1. 前往 [GitHub Releases](https://github.com/huyuchengnb-rgb/neoprobe/releases/latest) 下载并解压 **Windows 完整包**（`rxsend-1.12.0-win64.zip`）。
-2. 双击 `rxsend整合工具.exe`。也可以单独下载并双击 `rxsend.exe`，两个文件的内容相同。
+1. 前往 [GitHub Releases](https://github.com/huyuchengnb-rgb/neoprobe/releases/latest) 下载并解压 **Windows 完整包**（`rxsend-1.12.1-win64.zip`）。
+2. 双击 `rxsend整合器.exe`。也可以单独下载并双击 `rxsend.exe`，两个文件的内容相同。
 3. 关闭窗口即完全退出，后台不驻留进程；重复双击会自动激活已打开的窗口。
 
 ### 2. Python 源码与 CLI 命令行
 
 ```bash
-# 1) 打开原生桌面窗口（推荐；打包后的 rxsend整合工具.exe 双击默认就是此模式）
+# 1) 打开原生桌面窗口（推荐；打包后的 rxsend整合器.exe 双击默认就是此模式）
 python -m neoprobe --desktop
 
 # 2) 或者启动本地 Web 面板，通过浏览器访问 http://127.0.0.1:8777/
@@ -134,7 +134,7 @@ python tools/release.py
 | `-n, --samples` | `A2S_INFO` 采样次数，取最快 RTT，默认 `2` |
 | `--retries` | 失败后的短重试次数，默认 `3`（满载服务器易丢 UDP 包） |
 | `-w, --watch SEC` | 按指定秒数循环刷新（终端实时监控） |
-| `--desktop` | 打开原生 WebView2 桌面窗口（双击 `rxsend整合工具.exe` 的默认行为，不开浏览器） |
+| `--desktop` | 打开原生 WebView2 桌面窗口（双击 `rxsend整合器.exe` 的默认行为，不开浏览器） |
 | `--debug-window` | 在桌面窗口中启用开发者工具（排查界面问题） |
 | `--serve` | 启动本地 Web 面板（浏览器模式） |
 | `--host` / `--port` | 本地 Web 面板监听地址与端口，默认 `127.0.0.1:8777` |
@@ -190,13 +190,13 @@ python tools/release.py
 
 ### 3. 本机实时挤服
 
-点击满员服务器的「挤服」，或执行 `rxsend整合工具.exe --queue ADDR`，会立即开始探测。默认每 **1 秒**查询一次，发现空位后隔 **100 毫秒**再查询，确认后向 Steam 发起连接。探测复用 UDP 会话和 A2S challenge。首次探测使用完整超时，随后根据实际往返耗时缩短首轮超时。丢包时换用新的会话，并以完整超时重试。连续失败时逐步延长等待。
+点击满员服务器的「挤服」，或执行 `rxsend整合器.exe --queue ADDR`，会立即开始探测。默认每 **1 秒**查询一次，发现空位后隔 **100 毫秒**再查询，确认后向 Steam 发起连接。探测复用 UDP 会话和 A2S challenge。首次探测使用完整超时，随后根据实际往返耗时缩短首轮超时。丢包时换用新的会话，并以完整超时重试。连续失败时逐步延长等待。
 
 提前打开 Steam 和 Garry’s Mod，可以省下空位出现后的冷启动时间。空位由服务器分配，预留位规则依然生效。同一时间监视一台服务器。
 
 ### 4. 身份 / VIP 查询与排查记录
 
-原启动器登录后请求 `identity.php?steamid64=...`，将返回的 `identity` 显示为身份信息，并在包含 `"普通用户"` 时触发预留位提醒。rxsend整合工具 完整保留该判定逻辑并拆解字段展示。
+原启动器登录后请求 `identity.php?steamid64=...`，将返回的 `identity` 显示为身份信息，并在包含 `"普通用户"` 时触发预留位提醒。rxsend整合器 完整保留该判定逻辑并拆解字段展示。
 
 **实测 `identity.php` 服务端返回**（仅含以下 4 个字段，无到期时间）：
 
@@ -204,7 +204,7 @@ python tools/release.py
 {"steamid64":"7656119...","is_admin":false,"is_vip":true,"identity":"VIP"}
 ```
 
-为此 rxsend整合工具 设计了兼容性与本地补充方案：
+为此 rxsend整合器 设计了兼容性与本地补充方案：
 
 1. **自动识别未来扩展字段**：若服务端后续新增 `vip_expire` / `expires_at` / `vip_until` / `days_left` 等字段（含嵌套结构），或在 `identity` 文本中附带 `"至 2026-12-01"` / `"剩 30 天"`，客户端会自动解析并计算剩余天数。
 2. **如实展示与本地到期日登记**：当服务端未返回到期字段时，界面如实标注「服务端未提供」，并提供**本地登记到期日**功能（手动填写后自动倒数，明确标注「本地记录（手动填写）」，绝不伪装成服务端数据）。
@@ -240,7 +240,7 @@ python tools/release.py
 
 ### 性能优化指标
 
-v1.12.0 面板使用 `/api/state?view=panel&since=…` 一次请求检查版本并取得更新，省去面板不使用的历史记录。普通 `/api/state` 仍包含历史记录。两端复用未变化的服务器行，媒体文件按需分块读取。
+v1.12.1 面板使用 `/api/state?view=panel&since=…` 一次请求检查版本并取得更新，省去面板不使用的历史记录。普通 `/api/state` 仍包含历史记录。两端复用未变化的服务器行，媒体文件按需分块读取。
 
 下表为早期版本的历史测试数据。
 
@@ -255,7 +255,7 @@ v1.12.0 面板使用 `/api/state?view=panel&since=…` 一次请求检查版本�
 
 ### 相比原启动器（`RelayGate`）改了什么
 
-| 对比项 | 原启动器实现（`RelayGate.ServerQueryService`） | rxsend整合工具 实现 |
+| 对比项 | 原启动器实现（`RelayGate.ServerQueryService`） | rxsend整合器 实现 |
 | --- | --- | --- |
 | **服务器地址管理** | 9 台服务器硬编码在 `ServerCatalog` 中 | 支持任意地址运行时增删，自动同步 `server_catalog.php` |
 | **A2S Challenge 握手** | 每轮重试均重新发起握手 | 同会话缓存 Challenge 30 秒，大幅减少往返包 |
@@ -297,7 +297,7 @@ python tools/scan_ports.py 43.249.193.77 202.189.23.252 202.189.21.228
 python tools/scan_ports.py --ports 27000-27900,31000-32000 --timeout 1.6 202.189.21.228
 ```
 
-> 满载服务器在高峰期约有 20% 的单次 UDP A2S 丢包率，因此 rxsend整合工具 默认启用 `--retries 3` 短重试保障列表稳定。
+> 满载服务器在高峰期约有 20% 的单次 UDP A2S 丢包率，因此 rxsend整合器 默认启用 `--retries 3` 短重试保障列表稳定。
 
 ---
 
@@ -318,27 +318,27 @@ python tools/scan_ports.py --ports 27000-27900,31000-32000 --timeout 1.6 202.189
 
 ---
 
-## 导出与打包分发（`v1.12.0`）
+## 导出与打包分发（`v1.12.1`）
 
 ```bash
 python tools/release.py            # 一键产出全套成品：exe + pyz + 使用说明 + zip
 python tools/release.py --pyz-only # 未安装 PyInstaller 的环境下仅生成 .pyz
 ```
 
-构建产物保存在 `dist/` 目录。GitHub 下载项使用短文件名 `rxsend.exe`、`rxsend.pyz` 和 `rxsend-1.12.0-win64.zip`，压缩包内保留完整中文名。
+构建产物保存在 `dist/` 目录。GitHub 下载项使用短文件名 `rxsend.exe`、`rxsend.pyz` 和 `rxsend-1.12.1-win64.zip`，压缩包内保留完整中文名。
 
-| 产物文件 | `v1.12.0` 体积 | 说明 |
+| 产物文件 | `v1.12.1` 体积 | 说明 |
 | --- | --- | --- |
-| `rxsend整合工具.exe` | **15.9 MiB** | Windows 64 位免安装单文件桌面程序，**无需安装 Python**，双击直接打开原生 WebView2 窗口 |
-| `rxsend整合工具-1.12.0-win64.zip` | **18.6 MiB** | 完整发行压缩包：含 `rxsend整合工具.exe`、`使用说明.txt`、备用 `rxsend整合工具.pyz` 及技术说明 |
-| `rxsend整合工具.pyz` | **2.9 MiB** | 纯 Python 标准库跨平台单文件归档（需本机已安装 Python 3.10+） |
+| `rxsend整合器.exe` | **15.9 MiB** | Windows 64 位免安装单文件桌面程序，**无需安装 Python**，双击直接打开原生 WebView2 窗口 |
+| `rxsend整合器-1.12.1-win64.zip` | **18.6 MiB** | 完整发行压缩包：含 `rxsend整合器.exe`、`使用说明.txt`、备用 `rxsend整合器.pyz` 及技术说明 |
+| `rxsend整合器.pyz` | **2.9 MiB** | 纯 Python 标准库跨平台单文件归档（需本机已安装 Python 3.10+） |
 
-- **体积构成说明**：`v1.12.0` 将原生 WebView2 桌面壳、完整的 **GOC 奇术终端（含离线背景音乐 `goc-yuai.mp3`）** 与 **RX 美化资源站** 全部打包进了离线资源中（静态资源通过 `sys._MEIPASS` / `pkgutil.get_data` 读取，本地 HTTP 服务支持 `Range` 分片音频流）；因此相比早期纯文本面板，`rxsend整合工具.pyz` 为 2.9 MiB，而内嵌了 CPython 运行时的单文件 `rxsend整合工具.exe` 为 15.9 MiB。若仅需打包不含额外发行附件的 `.pyz`，也可直接运行 `python tools/pack.py`。
+- **体积构成说明**：`v1.12.1` 将原生 WebView2 桌面壳、完整的 **GOC 奇术终端（含离线背景音乐 `goc-yuai.mp3`）** 与 **RX 美化资源站** 全部打包进了离线资源中（静态资源通过 `sys._MEIPASS` / `pkgutil.get_data` 读取，本地 HTTP 服务支持 `Range` 分片音频流）；因此相比早期纯文本面板，`rxsend整合器.pyz` 为 2.9 MiB，而内嵌了 CPython 运行时的单文件 `rxsend整合器.exe` 为 15.9 MiB。若仅需打包不含额外发行附件的 `.pyz`，也可直接运行 `python tools/pack.py`。
 - **双击与命令行兼容**：
-  - 直接双击 `rxsend整合工具.exe`（无参数）默认等同于 `--desktop`，启动原生 WebView2 桌面窗口。
-  - 若在老旧 Win10 上未安装 WebView2 运行时，可根据弹窗引导安装微软官方运行时，或使用 `rxsend整合工具.exe --serve` 切换为浏览器模式（配合环境变量 `NEOPROBE_NO_BROWSER=1` 可静默启动后台服务）。
-  - 所有 CLI 参数对 `rxsend整合工具.exe` 与 `rxsend整合工具.pyz` 均可用（例如 `rxsend整合工具.exe --vip` 或 `python rxsend整合工具.pyz --help`）。
-- **Windows SmartScreen 提示**：由于未购买商业代码签名证书，首次在 Windows 上运行 `rxsend整合工具.exe` 时若遇到「Windows 已保护你的电脑」拦截，点击「**更多信息 → 仍要运行**」即可。可执行文件已内嵌完整的版本属性与多尺寸高清图标（16–256 像素，十种尺寸）。
+  - 直接双击 `rxsend整合器.exe`（无参数）默认等同于 `--desktop`，启动原生 WebView2 桌面窗口。
+  - 若在老旧 Win10 上未安装 WebView2 运行时，可根据弹窗引导安装微软官方运行时，或使用 `rxsend整合器.exe --serve` 切换为浏览器模式（配合环境变量 `NEOPROBE_NO_BROWSER=1` 可静默启动后台服务）。
+  - 所有 CLI 参数对 `rxsend整合器.exe` 与 `rxsend整合器.pyz` 均可用（例如 `rxsend整合器.exe --vip` 或 `python rxsend整合器.pyz --help`）。
+- **Windows SmartScreen 提示**：由于未购买商业代码签名证书，首次在 Windows 上运行 `rxsend整合器.exe` 时若遇到「Windows 已保护你的电脑」拦截，点击「**更多信息 → 仍要运行**」即可。可执行文件已内嵌完整的版本属性与多尺寸高清图标（16–256 像素，十种尺寸）。
 
 ---
 
@@ -365,7 +365,7 @@ node --test tests/test_web_latency.cjs
 
 ```text
 neoprobe/
-  __init__.py         包入口与版本号定义（v1.12.0）
+  __init__.py         包入口与版本号定义（v1.12.1）
   __main__.py         CLI 命令行入口
   a2s.py              Source A2S 协议实现（INFO / PLAYER / RULES、分包重组、Challenge 缓存）
   rounds.py           回合接口与目录客户端（status.php / server_catalog.php、时间差补偿、限流退避）
@@ -386,9 +386,9 @@ neoprobe/
       goc-yuai.mp3    内置 GOC 训练默认离线背景音乐（雨爱）
 tools/
   entry.py            PyInstaller exe 启动入口（双击无参数默认进入 --desktop 原生桌面窗口）
-  release.py          一键构建发行版（rxsend整合工具.exe + rxsend整合工具.pyz + 使用说明.txt + win64.zip）
+  release.py          一键构建发行版（rxsend整合器.exe + rxsend整合器.pyz + 使用说明.txt + win64.zip）
   build_pages.py      构建 GitHub Pages 静态站点与并发采集 A2S 快照（data/state.json）
-  pack.py             打包纯标准库单文件 dist/rxsend整合工具.pyz
+  pack.py             打包纯标准库单文件 dist/rxsend整合器.pyz
   make_icon.py        生成多尺寸应用图标（assets/rxsend.ico）
   version_info.txt    Windows exe 版本属性描述文件
   scan_ports.py       UDP 端口扫描工具（排查同主机其他 Source 实例）
@@ -413,7 +413,7 @@ assets/
   rxsend.ico        Windows 应用图标（含 16–256 像素，十种尺寸）
   rxsend.png        高清 PNG 图标
   web-preview.png     GitHub 首页的网页版预览
-dist/                 打包导出产物目录（rxsend整合工具.exe / rxsend整合工具-1.12.0-win64.zip / rxsend整合工具.pyz）
+dist/                 打包导出产物目录（rxsend整合器.exe / rxsend整合器-1.12.1-win64.zip / rxsend整合器.pyz）
 tests/
   mock_server.py      本地模拟 Source 服务器（Challenge / 分包 / bzip2 压缩）
   mock_rounds_api.py  本地模拟 status.php 回合接口

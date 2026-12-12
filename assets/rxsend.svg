@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <title>rxsend整合工具</title>
+  <title>rxsend整合器</title>
   <path fill="#F0F3F5" d="M0 12 12 0H64V52L52 64H0Z"/>
   <path fill="#161616" d="M1 12.5 12.5 1H63V51.5L51.5 63H1Z"/>
   <g fill="#F0F3F5">

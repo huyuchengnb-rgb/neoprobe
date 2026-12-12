@@ -1,7 +1,7 @@
-"""把整个工具打成一个单文件 .pyz（零依赖，双击/`python rxsend整合工具.pyz` 即可）。
+"""把整个工具打成一个单文件 .pyz（零依赖，双击/`python rxsend整合器.pyz` 即可）。
 
-    python tools/pack.py            # 生成 dist/rxsend整合工具.pyz
-    python dist/rxsend整合工具.pyz --serve
+    python tools/pack.py            # 生成 dist/rxsend整合器.pyz
+    python dist/rxsend整合器.pyz --serve
 
 体积对比：源码目录约 230 KB，打包后约 90 KB（zip 压缩 + 去掉注释外的空白增益有限，
 主要是把十几个文件压成一份，便于拷来拷去）。
@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PKG = ROOT / "neoprobe"
 OUT_DIR = ROOT / "dist"
-OUT = OUT_DIR / "rxsend整合工具.pyz"
+OUT = OUT_DIR / "rxsend整合器.pyz"
 
 LAUNCHER = """import sys
 

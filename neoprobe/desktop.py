@@ -350,7 +350,7 @@ class DesktopApp:
         try:
             import webview
         except ImportError:
-            _msgbox("缺少窗口组件（pywebview）。\n请改用 rxsend整合工具.exe --serve 的浏览器模式。",
+            _msgbox("缺少窗口组件（pywebview）。\n请改用 rxsend整合器.exe --serve 的浏览器模式。",
                     APP_TITLE, 0x10)
             return 1
 
@@ -360,7 +360,7 @@ class DesktopApp:
                 "装一次即可（约 2 MB，微软官方，Win10 常见）：\n"
                 "https://go.microsoft.com/fwlink/p/?LinkId=2124703\n\n"
                 "不想装的话，也可以用原来的浏览器模式：\n"
-                "rxsend整合工具.exe --serve",
+                "rxsend整合器.exe --serve",
                 APP_TITLE, 0x30)
             return 1
 
@@ -395,7 +395,7 @@ class DesktopApp:
         except Exception as exc:
             _write_log(self.data_dir, f"窗口启动失败: {exc}\n{traceback.format_exc()}")
             _msgbox(f"窗口启动失败：{exc}\n\n日志：{_log_path(self.data_dir)}\n"
-                    f"可以改用浏览器模式：rxsend整合工具.exe --serve", APP_TITLE, 0x10)
+                    f"可以改用浏览器模式：rxsend整合器.exe --serve", APP_TITLE, 0x10)
             self._stop_backend()
             return 1
         finally:
