@@ -352,20 +352,28 @@
       display: grid;
       gap: 0.22rem;
       min-width: 10rem;
-      max-width: 17.5rem;
-    }
-    .srv-title-line {
-      display: flex;
-      align-items: center;
-      gap: 0.45rem;
-      min-width: 0;
+      max-width: 19rem;
     }
     .srv-title {
+      min-width: 0;
       font-weight: 700;
       font-size: 0.9rem;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      line-height: 1.35;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+    }
+    .srv-contact {
+      padding-inline-start: 0.25em;
+      display: inline-block;
+      max-width: 100%;
+      color: var(--ef-ink-2);
+      font-size: 0.74rem;
+      font-weight: 400;
+    }
+    .srv-meta-line .ef-tag {
+      padding-inline: 0.35rem calc(0.3rem + var(--ef-cut));
+      font-size: 0.7rem;
+      line-height: 1.4;
     }
     .srv-meta-line {
       display: flex;
@@ -384,9 +392,7 @@
     .map-code {
       display: block;
       max-width: 100%;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      overflow-wrap: anywhere;
       font-family: var(--ef-font-ui);
       font-stretch: var(--ef-wide);
       font-size: 0.8rem;
@@ -975,6 +981,14 @@
       }
     }
 
+    @media (max-width: 1200px) {
+      .srv-table th, .srv-table td {
+        padding-inline: 0.3rem;
+      }
+      td.col-map {
+        width: 7.25rem;
+      }
+    }
     @media (max-width: 1120px) {
       .col-mode {
         display: none;
@@ -991,7 +1005,7 @@
       }
     }
 
-    @media (max-width: 820px) {
+    @media (max-width: 960px) {
       .col-mode {
         display: block;
       }
@@ -1386,7 +1400,7 @@
       </ul>
       <div class="ef-actions">
         <a class="ef-btn small" href="https://github.com/huyuchengnb-rgb/neoprobe" target="_blank" rel="noopener">GitHub 项目主页</a>
-        <a class="ef-btn small" href="https://github.com/huyuchengnb-rgb/neoprobe/releases/latest" target="_blank" rel="noopener">下载桌面版 v1.14.0</a>
+        <a class="ef-btn small" href="https://github.com/huyuchengnb-rgb/neoprobe/releases/latest" target="_blank" rel="noopener">下载桌面版 v1.14.1</a>
         <button class="ef-btn small go" id="dlg-about-ok" type="button" data-close>知道了</button>
       </div>
     </div>
@@ -1728,6 +1742,12 @@
       return `<a class="ef-btn small go" href="steam://connect/${esc(key)}" data-act="join" data-key="${esc(key)}" title="通过 Steam 协议直连该服务器">进服</a>`;
     }
 
+    function serverTitleHtml(title) {
+      const contact = /\|Q群[:：]\s*\d+$/i.exec(title);
+      if (!contact) return esc(title);
+      return esc(title.slice(0, contact.index)) + `<span class="srv-contact">${esc(contact[0])}</span>`;
+    }
+
     function rowHtml(s, idx, animate = false) {
       const i = s.info || {};
       const key = s.address;
@@ -1756,17 +1776,15 @@
       return `<tr class="row ${online ? "" : "offline"} ${expanded ? "open" : ""}${rowAnimCls}"${rowAnimStyle} data-key="${esc(key)}">
         <td class="col-name">
           <div class="srv-name-cell">
-            <div class="srv-title-line">
-              <span class="ef-tag${expanded ? " is-current" : ""}">${no}</span>
-              <span class="srv-title" title="${esc(title)}">${esc(title)}</span>
-            </div>
+            <span class="srv-title" title="${esc(title)}">${serverTitleHtml(title)}</span>
             <div class="srv-meta-line">
+              <span class="ef-tag${expanded ? " is-current" : ""}">${no}</span>
               ${statusBadge}${fullBadge}${vacBadge}
               <span class="ef-field srv-addr-inline">${esc(s.address)}</span>
             </div>
           </div>
         </td>
-        <td class="col-map"><span class="compact-label">地图</span><span class="map-code" title="${esc(i.map || "")}">${esc(i.map || "—")}</span></td>
+        <td class="col-map"><span class="compact-label">地图</span><span class="map-code" title="${esc(i.map || "")}">${esc(i.map || "—").replaceAll("_", "_<wbr>")}</span></td>
         ${roundCell(s)}
         <td class="num col-players">
           <span class="compact-label">人数</span>
