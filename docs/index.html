@@ -9,7 +9,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>NeoProbe / 服务器监控 · 回合倒计时 · GOC 训练 · RX 美化资源站</title>
+  <title>NeoProbe · Garry's Mod 服务器监控、延迟估算与战局事件</title>
+  <meta name="description" content="查看 Garry's Mod 服务器人数、地图、回合模式和战局事件。网页可直接估算延迟，连接桌面端后可使用 UDP 实测与实时挤服。" />
   <link rel="icon" type="image/png" href="./favicon.png" />
   <meta name="theme-color" content="#F0F3F5" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#171A1C" media="(prefers-color-scheme: dark)" />
@@ -1164,7 +1165,7 @@
     <section id="view-servers">
       <div class="ef-head">
         <h1 class="ef-in-drive">服务器集群 <small>// SERVERS</small></h1>
-        <p>GitHub Actions 定时采集 A2S 状态，访客浏览器每 10 秒直连回合接口并在本地按秒倒计时。</p>
+        <p>查看空位、回合倒计时和战局事件。带 ≈ 的延迟由浏览器估算，无需启动桌面端。</p>
       </div>
 
       <div class="telemetry-band">
@@ -1414,14 +1415,15 @@
   <dialog id="dlg-about" class="ef-dialog">
     <div class="ef-panel cut-br">
       <span class="ef-eyebrow slash">ABOUT</span>
-      <h2>关于 NeoProbe 在线网页版</h2>
+      <h2>如何看懂服务器列表</h2>
       <ul class="about-list">
-        <li><b>回合阶段与倒计时</b>：浏览器每 10 秒直连 <code>status.php</code>，按时间差补偿后在本地按秒递减；未上报的服务器如实显示暂无回合数据。</li>
-        <li><b>服务器在线 / 玩家 / 规则</b>：由 GitHub Actions 定时运行 A2S UDP 查询并发布到 <code>data/state.json</code>（约每 5–15 分钟更新）。</li>
-        <li><b>一键进服与挤服</b>：通过 <code>steam://connect/ip:port</code> 拉起本机 Steam；满员服务器支持纯网页守候或连接本机桥接实现 1 秒 UDP 抢位。</li>
-        <li><b>Windows 独立桌面版</b>：免安装单文件 <code>NeoProbe.exe</code> 提供原生桌面窗口、真实本机 RTT、1 秒 UDP 挤服、本机 Steam VIP 查询及离线 GOC BGM。</li>
+        <li><b>估算延迟</b>　页面预热后至少采样两次，再显示带 ≈ 的估值。采样不足或数据过期时显示“—”。要测量本机到游戏服的 UDP 延迟，请选择“本机桥接 → 桌面实测”。</li>
+        <li><b>回合与战局事件</b>　浏览器约每 10 秒读取一次社区回合接口，倒计时每秒更新。点击“详情”可查看当前模式和事件。</li>
+        <li><b>人数与空位</b>　默认来自 GitHub Actions 最近一次采集。请留意“更新于”显示的时间，人数可能已变化。</li>
+        <li><b>进服与挤服</b>　点击“进服”可通过 Steam 连接。满员时，网页依据快照守候。使用完整本机桥接后，默认每秒探测一次，发现空位后隔 100 毫秒复核。</li>
       </ul>
       <div class="ef-actions">
+        <a class="ef-btn small" href="https://github.com/huyuchengnb-rgb/neoprobe" target="_blank" rel="noopener">GitHub 项目主页</a>
         <a class="ef-btn small" href="https://github.com/huyuchengnb-rgb/neoprobe/releases/latest" target="_blank" rel="noopener">下载桌面版 v1.11.1</a>
         <button class="ef-btn small go" id="dlg-about-ok" type="button" data-close>知道了</button>
       </div>
@@ -2263,7 +2265,7 @@
           </div>
           ${(q.reserved || q.mode !== "bridge") ? `<div class="qb-hints">
             ${q.reserved ? `<span>该服存在预留位，普通玩家在 62 人以上可能无法挤入。</span>` : ""}
-            ${q.mode !== "bridge" ? `<span>网页快照约每 5 分钟刷新一轮；连接本机桥接可启用 1 秒实时 UDP 探测。</span>` : ""}
+            ${q.mode !== "bridge" ? `<span>网页守候依赖快照更新。需要每秒探测空位时，请连接本机桥接。</span>` : ""}
           </div>` : ""}`;
         return;
       }
