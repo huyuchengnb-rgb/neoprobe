@@ -20,6 +20,7 @@
     } catch {}
   </script>
   <link rel="stylesheet" href="./assets/endfield.css?v=rx12" />
+  <link rel="stylesheet" href="./assets/round-info.css?v=3" />
   <style>
     @font-face {
       font-family: "Saira";
@@ -558,45 +559,6 @@
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-    }
-
-    /* 覆写 round-info 样式为直角细线工业风 */
-    .round-event-list {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.25rem 0.5rem;
-      margin-top: 0.15rem;
-    }
-    .round-event {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.3rem;
-      font-family: var(--ef-font-ui);
-      font-size: 0.76rem;
-      font-weight: 600;
-      line-height: 1.4;
-      color: var(--ef-ink);
-      overflow-wrap: anywhere;
-    }
-    .round-event-icon {
-      display: inline-grid;
-      place-items: center;
-      width: 17px;
-      height: 17px;
-      flex: 0 0 17px;
-      border: 1px solid var(--ef-ink);
-      border-radius: 0;
-      background: var(--ef-panel);
-      color: var(--ef-ink);
-      font: 700 11px/1 var(--ef-font-ui);
-    }
-    .round-event-icon::before {
-      content: attr(data-icon);
-    }
-    .round-event-icon[data-icon="⚠"] {
-      background: var(--ef-signal);
-      color: var(--ef-on-signal);
-      border-color: var(--ef-on-signal);
     }
 
     .srv-actions {
@@ -1237,6 +1199,7 @@
                 <th class="num" data-sort="players">人数</th>
                 <th class="num col-lat" data-sort="rtt">延迟</th>
                 <th class="col-mode" data-sort="mode">游戏 / 回合模式</th>
+                <th class="event-strip">战局事件</th>
                 <th class="col-addr" data-sort="address">地址</th>
                 <th style="text-align:right">操作</th>
               </tr>
@@ -1359,7 +1322,7 @@
     });
   </script>
 
-  <script src="./assets/round-info.js?v=2"></script>
+  <script src="./assets/round-info.js?v=3"></script>
   <script type="module">
     import { patchRows, wireTheme, wireDialogs, wireReadouts, scramble, removeRow, closeDialog, toast as efToast, flashDone } from "./assets/fx.js?v=2";
 
@@ -1846,6 +1809,7 @@
             <div class="round-meta" title="回合模式">${window.roundModeHtml(s.rounds)}</div>
           </div>
         </td>
+        <td class="event-strip">${window.roundEventsHtml(s.rounds, true)}</td>
         <td class="col-addr"><span class="ef-field">${esc(s.address)}</span></td>
         <td class="actions">
           <div class="srv-actions">
@@ -1978,7 +1942,7 @@
 
       if (!d || !d.ok) {
         const msg = d && d.error ? esc(d.error) : "正在向服务器实时读取玩家名单与规则…";
-        return `<tr class="detail"><td colspan="8"><div class="detail-inner${openCls}">
+        return `<tr class="detail"><td colspan="9"><div class="detail-inner${openCls}">
           <div class="detail-top-grid"><div class="dsec" style="--i:0">${window.roundDetailsHtml(gamemode(s), s.rounds)}</div></div>
           <div class="dnote">${msg}</div></div></td></tr>`;
       }
@@ -2119,7 +2083,7 @@
         </div>`;
       }
 
-      return `<tr class="detail"><td colspan="8"><div class="detail-inner${openCls}">
+      return `<tr class="detail"><td colspan="9"><div class="detail-inner${openCls}">
         <div class="detail-top-grid">
           <div class="dsec" style="--i:0">
             <div class="dsec-head">

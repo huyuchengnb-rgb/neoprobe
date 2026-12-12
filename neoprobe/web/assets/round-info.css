@@ -1,37 +1,57 @@
 .round-event-list {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 4px 10px;
-  margin-top: 2px;
 }
 
 .round-event {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
   min-width: 0;
-  font: 500 12px/1.4 system-ui, "Microsoft YaHei UI", sans-serif;
+  gap: 5px;
+  color: var(--ef-ink, currentColor);
+  font: 600 0.75rem/1.4 var(--ef-font-ui, system-ui, "Microsoft YaHei UI", sans-serif);
   overflow-wrap: anywhere;
 }
 
 .round-event-icon {
-  display: inline-grid;
-  place-items: center;
-  width: 19px;
-  height: 19px;
-  flex: 0 0 19px;
-  border: 1px solid currentColor;
-  border-radius: 5px;
-  color: #364c73;
-  background: #edf2fa;
-  font: 600 12px/1 "Segoe UI Symbol", sans-serif;
+  flex: none;
+  object-fit: contain;
 }
 
-.round-event-icon::before { content: attr(data-icon); }
-.round-event-icon[data-icon="⚑"] { color: #37458a; background: #eef0ff; }
-.round-event-icon[data-icon="⚠"] { color: #805008; background: #fff3d8; }
-.round-event-icon[data-icon="⚙"] { color: #285d71; background: #e6f4f8; }
-.round-event-icon[data-icon="✚"] { color: #21664f; background: #e8f5ed; }
-.round-event-icon[data-icon="◉"] { color: #693d84; background: #f5ecfa; }
-.round-event-icon[data-icon="✦"] { color: #3255a0; background: #ebf1ff; }
-.round-event-icon[data-icon="−"] { color: #48576a; background: #eef1f4; }
+.round-event.icon-missing::before {
+  content: "◆";
+  color: var(--ef-ink-2, currentColor);
+}
+
+/* Keep the desktop list compact. Opening the row reveals the full labels. */
+.event-strip {
+  width: 7.75rem;
+  min-width: 4.5rem;
+  font-size: 0.75rem;
+  color: var(--ef-ink-2);
+}
+.event-strip .round-event-list { gap: 3px; }
+.event-strip .round-event-name {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.round-info .round-event-list {
+  margin-top: 0.5rem;
+  align-items: flex-start;
+  gap: 0.75rem 0.5rem;
+}
+.round-info .round-event {
+  flex: 1 1 4.5rem;
+  flex-direction: column;
+  text-align: center;
+}
+.round-info .round-event-icon {
+  width: 42px;
+  height: 42px;
+}

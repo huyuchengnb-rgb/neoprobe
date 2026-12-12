@@ -468,6 +468,8 @@ def make_handler(api: Api, cors_origins=()):
             if rng is not None:
                 self.send_header("Content-Range", f"bytes {start}-{end}/{total}")
             self.send_header("Content-Type", ctype)
+            if rel.parts[:2] == ("assets", "round-events") and suffix == ".png":
+                self.send_header("Cache-Control", "private, max-age=86400")
             self.send_header("Accept-Ranges", "bytes")
             self.send_header("Content-Length", str(remaining))
             self.end_headers()

@@ -284,6 +284,13 @@ class LocalWebIntegrationTest(unittest.TestCase):
             self.assertEqual(r_fav.getheader("Content-Type"), "image/png")
             self.assertGreater(len(fav_bytes), 100)
 
+            conn.request("GET", "/assets/round-events/class_d.png")
+            icon = conn.getresponse()
+            self.assertEqual(icon.status, 200)
+            self.assertEqual(icon.getheader("Content-Type"), "image/png")
+            self.assertIn("max-age=", icon.getheader("Cache-Control"))
+            self.assertEqual(icon.read(), (build_pages.DOCS_DIR / "assets/round-events/class_d.png").read_bytes())
+
             conn.request("GET", "/assets/goc-yuai.mp3", headers={"Range": "bytes=0-15"})
             r_mp3 = conn.getresponse()
             chunk = r_mp3.read()

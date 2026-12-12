@@ -21,6 +21,7 @@
     } catch {}
   </script>
   <link rel="stylesheet" href="./assets/endfield.css?v=rx12" />
+  <link rel="stylesheet" href="./assets/round-info.css?v=3" />
   <style>
     @font-face {
       font-family: "Saira";
@@ -490,51 +491,12 @@
       white-space: nowrap;
     }
 
-    /* 覆写 round-info 样式为 Endfield 直角细线风格 */
     .col-events {
       min-width: 6.5rem;
       max-width: 11.5rem;
       font-size: 0.76rem;
       color: var(--ef-ink-2);
     }
-    .round-event-list {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.25rem 0.45rem;
-      margin-top: 0;
-    }
-    .round-event {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.3rem;
-      font-family: var(--ef-font-ui);
-      font-size: 0.75rem;
-      font-weight: 600;
-      line-height: 1.4;
-      color: var(--ef-ink);
-      overflow-wrap: anywhere;
-    }
-    .round-event-icon {
-      display: inline-grid;
-      place-items: center;
-      width: 17px;
-      height: 17px;
-      flex: 0 0 17px;
-      border: 1px solid var(--ef-ink);
-      border-radius: 0;
-      background: var(--ef-panel);
-      color: var(--ef-ink);
-      font: 700 11px/1 var(--ef-font-ui);
-    }
-    .round-event-icon::before {
-      content: attr(data-icon);
-    }
-    .round-event-icon[data-icon="⚠"] {
-      background: var(--ef-signal);
-      color: var(--ef-on-signal);
-      border-color: var(--ef-on-signal);
-    }
-
     .srv-actions {
       display: flex;
       flex-wrap: nowrap;
@@ -1424,14 +1386,14 @@
       </ul>
       <div class="ef-actions">
         <a class="ef-btn small" href="https://github.com/huyuchengnb-rgb/neoprobe" target="_blank" rel="noopener">GitHub 项目主页</a>
-        <a class="ef-btn small" href="https://github.com/huyuchengnb-rgb/neoprobe/releases/latest" target="_blank" rel="noopener">下载桌面版 v1.12.1</a>
+        <a class="ef-btn small" href="https://github.com/huyuchengnb-rgb/neoprobe/releases/latest" target="_blank" rel="noopener">下载桌面版 v1.13.0</a>
         <button class="ef-btn small go" id="dlg-about-ok" type="button" data-close>知道了</button>
       </div>
     </div>
   </dialog>
 
   <!--server-preview-->
-  <script src="./assets/round-info.js?v=2"></script>
+  <script src="./assets/round-info.js?v=3"></script>
   <script src="./assets/web-latency.js?v=2"></script>
   <script src="./assets/local-latency.js?v=1"></script>
   <script type="module">
