@@ -3,7 +3,7 @@
   rxsend整合器 独立桌面软件版（WebView2 原生窗口 / 本地 Web 面板）
   变体：自定义监控台（accent: yellow / paper: cool / cut: tight / ground: contours / density: standard / motion: full）
   主视觉：本机集群遥测带（在线/总玩家/满员大数字看板 + 全服实时上座率柱图 + 本机环境与刷新控制台账）
-  页面类型：控制台（深色命令栏 + 集群概览 + 实时监控表 / GOC 奇术终端 / RX 美化资源站）
+  页面类型：控制台（深色命令栏 + 集群概览 + 实时监控表 / GOC 奇术终端 / RX 美化资源站 / RX Wiki）
 -->
 <html lang="zh-CN" data-ef-accent="yellow" data-ef-paper="cool" data-ef-cut="tight" data-ef-ground="contours" data-ef-density="standard" data-ef-motion="full">
 <head>
@@ -855,6 +855,31 @@
       border: 1px solid var(--ef-rule);
       background: var(--ef-panel);
     }
+    .online-frame {
+      display: block;
+      width: 100%;
+      height: max(32rem, calc(100dvh - 10.5rem));
+      border: 1px solid var(--ef-rule);
+      background: var(--ef-panel);
+    }
+    .online-bar h1 {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 800;
+    }
+    .online-bar .ef-actions { gap: 0.4rem; }
+    #o4-frame { min-height: 55rem; }
+    @media (max-width: 1000px) {
+      .ef-cmdbar { column-gap: 0.75rem; }
+      .ef-cmdbar nav a { padding-inline: 0.6rem; font-size: 0.9rem; }
+    }
+    @media (max-width: 720px) {
+      .ef-cmdbar nav { order: 3; width: 100%; justify-content: space-between; }
+      .ef-cmdbar nav a { flex: 1 1 auto; min-height: 2.9rem; }
+      .online-bar { gap: 0.5rem; padding: 0.6rem; }
+      .online-bar .ef-btn { min-height: 2.25rem; }
+      .online-frame { height: 75dvh; min-height: 24rem; }
+    }
     .goc-wrap {
       border: 1px solid var(--ef-ink);
       background: #101f37;
@@ -1102,6 +1127,9 @@
       <a href="#rx" id="tab-rx" data-view="rx" role="tab" aria-selected="false">
         RX 美化资源站<small>ARCHIVE</small>
       </a>
+      <a href="#wiki" id="tab-wiki" data-view="wiki" role="tab" aria-selected="false">
+        RX Wiki<small>MIO</small>
+      </a>
     </nav>
     <div class="util">
       <button class="ef-btn small" id="vip-chip" type="button" title="点击查看 Steam 身份详情">
@@ -1263,11 +1291,12 @@
     <section id="view-goc" hidden>
       <div class="ef-head">
         <h1>GOC 奇术终端 <small>// TRAINING</small></h1>
-        <p>四关单项训练与连考计时（内置离线默认背景音乐），排队挤服期间切过来练手不会中断后台排队。</p>
+        <p>四关训练与考试可离线使用。O4 小游戏由原站提供，切换练习时会继续排队。</p>
       </div>
       <div class="sub-bar">
         <span class="ef-field">来源：bairen048-design/RXSEND │ B站 小小白仁ovo</span>
         <div class="ef-actions">
+          <button class="ef-btn small" id="btn-o4" type="button">O4 小游戏练习</button>
           <a class="ef-btn small" href="./goc.html" target="_blank" rel="noopener">新窗口打开</a>
           <button class="ef-btn small go" id="btn-goc-back" type="button">返回服务器列表</button>
         </div>
@@ -1275,6 +1304,37 @@
       <div class="goc-wrap">
         <iframe id="goc-frame" title="GOC 奇术终端 · 训练模式" loading="lazy"></iframe>
       </div>
+    </section>
+
+    <section id="view-o4" hidden aria-label="O4 小游戏练习">
+      <div class="sub-bar online-bar">
+        <h1>O4 小游戏练习</h1>
+        <div class="ef-actions">
+          <a id="o4-open" class="ef-btn small" href="https://bairen048-design.github.io/RXSEND/o4.html" target="_blank" rel="noopener noreferrer">打开原站 ↗</a>
+          <button class="ef-btn small" id="o4-reload" type="button">重新加载</button>
+          <button class="ef-btn small go" id="o4-back" type="button">返回奇术终端</button>
+        </div>
+      </div>
+      <iframe class="online-frame" id="o4-frame" title="O4 在线练习 · 小小白仁ovo" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
+    </section>
+
+    <section id="view-wiki" hidden aria-label="RX Wiki">
+      <div class="sub-bar online-bar">
+        <h1>RX Wiki <span class="ef-field">// MIO 服档案库</span></h1>
+        <div class="ef-actions" id="wiki-links" role="group" aria-label="档案库快捷入口">
+          <button class="ef-btn small" type="button" data-path="/">首页</button>
+          <button class="ef-btn small" type="button" data-path="/factions/SCP">开局阵营</button>
+          <button class="ef-btn small" type="button" data-path="/5k/">5K</button>
+          <button class="ef-btn small" type="button" data-path="/events/">事件</button>
+          <button class="ef-btn small" type="button" data-path="/items/">物品</button>
+          <button class="ef-btn small" type="button" data-path="/meta/navigation">站点导航</button>
+        </div>
+        <div class="ef-actions">
+          <a id="wiki-open" class="ef-btn small" href="https://mio.jamvtblive.cn/" target="_blank" rel="noopener noreferrer">打开原站 ↗</a>
+          <button class="ef-btn small go" id="wiki-back" type="button">返回服务器列表</button>
+        </div>
+      </div>
+      <iframe class="online-frame" id="wiki-frame" title="RX Wiki · MIO 服档案库" sandbox="allow-scripts allow-same-origin allow-popups" referrerpolicy="no-referrer"></iframe>
     </section>
 
     <!-- ==================== 视图三：RX 美化资源站 ==================== -->
@@ -3139,19 +3199,19 @@
 
     /* ---------------- 主标签切换 ---------------- */
 
+    const tabs = ["servers", "goc", "rx", "wiki"];
+    const views = [...tabs, "o4"];
     function switchView(view, updateHash = true) {
-      const v = (view === "goc" || view === "rx") ? view : "servers";
+      const v = views.includes(view) ? view : "servers";
       const changed = v !== currentView;
       currentView = v;
-      $("view-servers").hidden = v !== "servers";
-      $("view-goc").hidden = v !== "goc";
-      $("view-rx").hidden = v !== "rx";
+      for (const key of views) $("view-" + key).hidden = key !== v;
       if (changed && updateHash) {
         playViewEnter($("view-" + v));
       }
-      for (const k of ["servers", "goc", "rx"]) {
+      for (const k of tabs) {
         const tab = $("tab-" + k);
-        const active = k === v;
+        const active = k === (v === "o4" ? "goc" : v);
         tab.setAttribute("aria-selected", String(active));
         if (active) tab.setAttribute("aria-current", "page");
         else tab.removeAttribute("aria-current");
@@ -3160,8 +3220,12 @@
         const frame = $("goc-frame");
         if (!frame.dataset.loaded) {
           frame.dataset.loaded = "1";
-          frame.src = "./goc.html?embed=1";
+          frame.src = "./goc.html?embed=1&v=1.15.0";
         }
+      } else if (v === "wiki" || v === "o4") {
+        // Load only on first visit. Keep the browsing context when switching tabs.
+        const frame = $(v + "-frame");
+        if (!frame.hasAttribute("src")) frame.src = $(v + "-open").href;
       } else if (v === "rx" && !rxState.inited) {
         rxState.inited = true;
         rxLoadSettings();
@@ -3179,15 +3243,24 @@
     }
 
     $("brand-home").onclick = (e) => { e.preventDefault(); switchView("servers"); };
-    $("tab-servers").onclick = (e) => { e.preventDefault(); switchView("servers"); };
-    $("tab-goc").onclick = (e) => { e.preventDefault(); switchView("goc"); };
-    $("tab-rx").onclick = (e) => { e.preventDefault(); switchView("rx"); };
+    for (const key of tabs) {
+      $("tab-" + key).onclick = (e) => { e.preventDefault(); switchView(key); };
+    }
+    $("btn-o4").onclick = () => switchView("o4");
+    $("o4-back").onclick = () => switchView("goc");
+    $("o4-reload").onclick = () => { $("o4-frame").src = $("o4-open").href; };
+    $("wiki-back").onclick = () => switchView("servers");
+    $("wiki-links").onclick = e => {
+      const button = e.target.closest("button[data-path]");
+      if (button) $("wiki-frame").src = new URL(button.dataset.path, $("wiki-open").href).href;
+    };
     $("btn-goc-back").onclick = () => switchView("servers");
     $("btn-rx-back").onclick = () => switchView("servers");
 
     window.addEventListener("message", (e) => {
-      if (e.origin !== location.origin) return;
+      if (e.origin !== location.origin || e.source !== $("goc-frame").contentWindow) return;
       const msg = e.data;
+      if (msg?.type === "neoprobe-open-o4" && currentView === "goc") switchView("o4");
       if (msg && msg.type === "neoprobe-goc-height" && typeof msg.height === "number" && msg.height > 200) {
         $("goc-frame").style.height = Math.ceil(msg.height) + "px";
       }
@@ -3219,17 +3292,14 @@
 
     (function initOpenFromHash() {
       const h = location.hash || "";
-      if (h === "#goc" || h.startsWith("#goc&")) { switchView("goc", false); return; }
-      if (h === "#rx" || h.startsWith("#rx&")) { switchView("rx", false); return; }
+      const view = h.slice(1).split("&")[0];
+      if (views.includes(view) && view !== "servers") { switchView(view, false); return; }
       const m = /(?:^|#|&)open=([^&]+)/.exec(h);
       if (m) { try { state.openKey = decodeURIComponent(m[1]); } catch {} }
     })();
 
     window.addEventListener("hashchange", () => {
-      const h = location.hash || "";
-      if (h === "#goc" || h.startsWith("#goc&")) switchView("goc", false);
-      else if (h === "#rx" || h.startsWith("#rx&")) switchView("rx", false);
-      else switchView("servers", false);
+      switchView(location.hash.slice(1).split("&")[0], false);
     });
 
     $("queue-banner").addEventListener("click", async (e) => {

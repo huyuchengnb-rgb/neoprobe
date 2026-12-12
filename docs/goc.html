@@ -49,6 +49,8 @@ canvas{display:block;width:100%;height:auto;background:#080f22;border-radius:6px
 .music-controls select{width:min(195px,35vw);min-width:0;padding:6px;color:var(--ink);background:#0b192c;border:1px solid #1684c4;border-radius:3px;font:inherit;font-size:13px}
 .music-controls button{font-size:13px;white-space:nowrap}.music-controls button.active{background:#106788}
 @media(max-width:660px){header{flex-wrap:wrap}.music-controls{flex-basis:100%;justify-content:flex-end}.music-controls select{width:min(195px,60vw)}}
+.o4-link{display:inline-block;margin:18px auto 0;padding:8px 15px;color:#89e7ff;border:1px solid #327597;text-decoration:none;font-weight:600}
+.o4-link:hover,.o4-link:focus-visible{background:#154568;color:#fff}
 .lobby-actions{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
 .rank-button{margin-left:auto;white-space:nowrap}
 #mode{margin-left:0}
@@ -58,6 +60,16 @@ canvas{display:block;width:100%;height:auto;background:#080f22;border-radius:6px
 .rank-dialog{max-width:min(460px,calc(100% - 24px));width:100%;color:var(--ink);background:#112c50;border:1px solid #236a96;padding:20px}
 .rank-dialog::backdrop{background:#050b15b8}.rank-dialog ol{padding-left:24px}.rank-dialog li{padding:4px 0;overflow-wrap:anywhere}
 @media(max-width:480px){main{padding:14px;min-height:460px}header,nav,footer{padding-inline:12px}nav #reset{margin-left:0}}
+@media(max-width:500px){
+  .lobby{min-height:370px;padding-inline:0}
+  .lobby h1{font-size:clamp(28px,10vw,42px)}
+  .lobby-actions{gap:8px}
+  .lobby-actions .primary{min-width:0;padding-inline:14px}
+  .lobby-author{text-align:center;width:100%}
+  header{padding-block:10px;gap:8px}
+  .music-controls{justify-content:space-between}
+  .music-controls select{flex:1}
+}
 </style>
 <div class="terminal">
   <header>
@@ -140,7 +152,13 @@ function showLobby() {
   nav.hidden = true;
   clock.hidden = true;
   modeLabel.hidden = true;
-  main.innerHTML = '<section class="lobby"><h1>GOC补习班</h1><div class="lobby-actions"><button class="primary" id="exam">GOC考试</button><button class="primary" id="practice">小题特训</button></div><div class="lobby-author"><p>作者———哔哩哔哩-小小白仁ovo</p><p class="resource-group">资源群 QQ群：1107520691</p></div></section>';
+  main.innerHTML = '<section class="lobby"><h1>GOC补习班</h1><div class="lobby-actions"><button class="primary" id="exam">GOC考试</button><button class="primary" id="practice">小题特训</button></div><a class="o4-link" id="o4" href="./#o4">O4 小游戏练习 →</a><div class="lobby-author"><p>作者———哔哩哔哩-小小白仁ovo</p><p class="resource-group">资源群 QQ群：1107520691</p></div></section>';
+  if (window.parent !== window) {
+    main.querySelector('#o4').onclick = event => {
+      event.preventDefault();
+      window.parent.postMessage({type: 'neoprobe-open-o4'}, location.origin);
+    };
+  }
   main.querySelector('#exam').onclick = examEntry;
   main.querySelector('#practice').onclick = () => start(1);
   notifyParentHeight();

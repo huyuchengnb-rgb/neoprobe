@@ -8,6 +8,7 @@ import tempfile
 import threading
 import time
 import unittest
+from html.parser import HTMLParser
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
@@ -271,6 +272,38 @@ class ServerCorsTest(unittest.TestCase):
         finally:
             httpd.shutdown()
             httpd.server_close()
+
+
+class OnlineViewTest(unittest.TestCase):
+    def test_desktop_and_pages_load_online_tools_only_on_demand(self):
+        class Elements(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.elements = {}
+
+            def handle_starttag(self, tag, attrs):
+                attributes = dict(attrs)
+                if "id" in attributes:
+                    self.elements[attributes["id"]] = attributes
+
+        urls = {
+            "wiki": "https://mio.jamvtblive.cn/",
+            "o4": "https://bairen048-design.github.io/RXSEND/o4.html",
+        }
+        for root in (server.WEB_DIR, build_pages.DOCS_DIR):
+            with self.subTest(root=root):
+                page = Elements()
+                page.feed((root / "index.html").read_text("utf-8"))
+                self.assertEqual(page.elements["tab-wiki"]["href"], "#wiki")
+                for key, url in urls.items():
+                    self.assertEqual(page.elements[key + "-open"]["href"], url)
+                    frame = page.elements[key + "-frame"]
+                    self.assertNotIn("src", frame)
+                    self.assertEqual(frame["referrerpolicy"], "no-referrer")
+                    self.assertNotIn("allow-top-navigation", frame["sandbox"])
+                goc = (root / "goc.html").read_text("utf-8")
+                self.assertIn('href="./#o4"', goc)
+                self.assertIn("neoprobe-open-o4", goc)
 
 
 class LocalWebIntegrationTest(unittest.TestCase):
