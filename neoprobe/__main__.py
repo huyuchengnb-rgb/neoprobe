@@ -8,7 +8,7 @@ import sys
 import time
 from pathlib import Path
 
-from . import __version__, a2s, launch as launcher, queue as queue_mod, rounds
+from . import APP_TITLE, __version__, a2s, launch as launcher, queue as queue_mod, rounds
 from .vip import mask_id as vip_mask
 from .manager import QueryManager, default_data_dir
 
@@ -218,7 +218,7 @@ def query_one(raw: str, args) -> dict:
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         prog="neoprobe",
-        description="查询任意地址的 Garry's Mod / Source 服务器（A2S 协议）。",
+        description=f"{APP_TITLE} · 查询任意地址的 Garry's Mod / Source 服务器（A2S 协议）。",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="示例:\n"
                "  python -m neoprobe 1.2.3.4:27015\n"
@@ -266,7 +266,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="数据目录（默认 %%LOCALAPPDATA%%\\NeoProbe）")
     p.add_argument("--add", nargs="+", metavar="ADDR", help="向收藏列表添加地址后退出")
     p.add_argument("--list", action="store_true", help="列出收藏的服务器并查询")
-    p.add_argument("-V", "--version", action="version", version=f"neoprobe {__version__}")
+    p.add_argument("-V", "--version", action="version", version=f"{APP_TITLE} {__version__}")
     return p
 
 

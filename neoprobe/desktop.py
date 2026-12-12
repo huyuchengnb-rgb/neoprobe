@@ -23,7 +23,9 @@ import traceback
 from pathlib import Path
 from typing import Any
 
-APP_TITLE = "NeoProbe"
+from . import APP_TITLE
+
+# 保留旧互斥锁名称，避免升级时重复运行。
 MUTEX_NAME = "Local\\NeoProbe-Desktop-SingleInstance"
 DEFAULT_SIZE = (1280, 860)
 MIN_SIZE = (960, 600)
@@ -128,7 +130,7 @@ def _focus_existing() -> bool:
             if n:
                 buf = ctypes.create_unicode_buffer(n + 1)
                 user32.GetWindowTextW(hwnd, buf, n + 1)
-                if buf.value.startswith(APP_TITLE):
+                if buf.value.startswith((APP_TITLE, "NeoProbe · ")):
                     hits.append(hwnd)
             return True
 
@@ -348,7 +350,7 @@ class DesktopApp:
         try:
             import webview
         except ImportError:
-            _msgbox("缺少窗口组件（pywebview）。\n请改用 NeoProbe.exe --serve 的浏览器模式。",
+            _msgbox("缺少窗口组件（pywebview）。\n请改用 rxsend整合工具.exe --serve 的浏览器模式。",
                     APP_TITLE, 0x10)
             return 1
 
@@ -358,7 +360,7 @@ class DesktopApp:
                 "装一次即可（约 2 MB，微软官方，Win10 常见）：\n"
                 "https://go.microsoft.com/fwlink/p/?LinkId=2124703\n\n"
                 "不想装的话，也可以用原来的浏览器模式：\n"
-                "NeoProbe.exe --serve",
+                "rxsend整合工具.exe --serve",
                 APP_TITLE, 0x30)
             return 1
 
@@ -382,7 +384,10 @@ class DesktopApp:
             # 允许下载美化包/护眼补丁，并用系统默认浏览器打开外部新窗口链接
             webview.settings["ALLOW_DOWNLOADS"] = True
             webview.settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
+            # WinForms extracts the embedded icon when running the packaged EXE.
+            icon = Path(__file__).resolve().parents[1] / "assets" / "rxsend.ico"
             webview.start(
+                icon=str(icon) if icon.is_file() else None,
                 private_mode=False,           # 记住排序/筛选等界面偏好
                 storage_path=str(storage),
                 debug=self.debug,
@@ -390,7 +395,7 @@ class DesktopApp:
         except Exception as exc:
             _write_log(self.data_dir, f"窗口启动失败: {exc}\n{traceback.format_exc()}")
             _msgbox(f"窗口启动失败：{exc}\n\n日志：{_log_path(self.data_dir)}\n"
-                    f"可以改用浏览器模式：NeoProbe.exe --serve", APP_TITLE, 0x10)
+                    f"可以改用浏览器模式：rxsend整合工具.exe --serve", APP_TITLE, 0x10)
             self._stop_backend()
             return 1
         finally:

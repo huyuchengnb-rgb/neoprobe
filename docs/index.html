@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  NeoProbe 在线网页版（GitHub Pages）
+  rxsend整合工具 在线网页版（GitHub Pages）
   变体：自定义监控台（accent: yellow / paper: cool / cut: tight / ground: contours / density: standard / motion: full）
   主视觉：服务器集群遥测带（在线/玩家/满员大数字看板 + 全服上座率柱图 + 采集源与本机桥接台账）
   页面类型：控制台（深色命令栏 + 集群概览 + 实时监控表 / GOC 奇术终端 / RX 美化资源站）
@@ -9,9 +9,9 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>NeoProbe · Garry's Mod 服务器监控、延迟估算与战局事件</title>
+  <title>rxsend整合工具 · Garry's Mod 服务器监控、延迟估算与战局事件</title>
   <meta name="description" content="查看 Garry's Mod 服务器人数、地图、回合模式和战局事件。网页可直接估算延迟，连接桌面端后可使用 UDP 实测与实时挤服。" />
-  <link rel="icon" type="image/png" href="./favicon.png" />
+  <link rel="icon" type="image/png" href="./favicon.png?v=rx12" />
   <meta name="theme-color" content="#F0F3F5" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#171A1C" media="(prefers-color-scheme: dark)" />
   <script>
@@ -20,7 +20,7 @@
       if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
     } catch {}
   </script>
-  <link rel="stylesheet" href="./assets/endfield.css" />
+  <link rel="stylesheet" href="./assets/endfield.css?v=rx12" />
   <style>
     @font-face {
       font-family: "Saira";
@@ -1136,8 +1136,8 @@
 
   <header class="ef-cmdbar">
     <a class="brand" href="#servers" id="brand-home">
-      <span class="seal" aria-hidden="true">N</span>
-      <span>NEOPROBE</span>
+      <img class="seal" src="./favicon.png?v=rx12" width="36" height="36" alt="" />
+      <span>rxsend整合工具</span>
     </a>
     <nav role="tablist" aria-label="功能分区">
       <a href="#servers" id="tab-servers" data-view="servers" role="tab" aria-selected="true" aria-current="page">
@@ -1218,7 +1218,7 @@
           </ul>
           <div class="uplink-acts">
             <button class="ef-btn small go" id="btn-refresh" type="button">立即刷新</button>
-            <button class="ef-btn small" id="bridge-chip" type="button" title="连接本机 NeoProbe 开启实时 UDP 挤服与本机延迟">本机桥接</button>
+            <button class="ef-btn small" id="bridge-chip" type="button" title="连接本机 rxsend整合工具 开启实时 UDP 挤服与本机延迟">本机桥接</button>
             <button class="ef-btn small" id="rounds-chip" type="button" title="配置自定义回合接口地址">回合接口</button>
             <button class="ef-btn small" id="btn-rounds-toggle" type="button">暂停回合</button>
           </div>
@@ -1369,19 +1369,19 @@
     <div class="ef-panel cut-br">
       <span class="ef-eyebrow slash">LOCAL BRIDGE</span>
       <h2>延迟来源与本机桥接</h2>
-      <p>默认使用网页估算，无需安装程序。选择桌面实测时，请运行 NeoProbe v1.11.1 或更新版，并允许浏览器访问本地网络。</p>
+      <p>默认使用网页估算，无需安装程序。选择桌面实测时，请运行 rxsend整合工具 v1.12.0 或更新版，并允许浏览器访问本地网络。</p>
       <div class="ef-actions">
         <button class="ef-btn small" id="dlg-estimate" type="button">纯网页估算</button>
         <button class="ef-btn small" id="dlg-measure" type="button">桌面实测</button>
       </div>
       <p>要通过网页控制实时挤服，请在本机执行以下命令，点击“连接并同步”。</p>
       <div class="cmd-box">
-        <code id="bridge-cmd">NeoProbe.exe --serve --cors-origin https://s0yor1n.cv</code>
+        <code id="bridge-cmd">rxsend整合工具.exe --serve --cors-origin https://s0yor1n.cv</code>
         <button class="ef-btn small" id="btn-copy-bridge-cmd" type="button">复制</button>
       </div>
       <form class="ef-form" onsubmit="return false">
         <label class="field">
-          <span>本机 / 自建 NeoProbe 服务地址</span>
+          <span>本机 / 自建 rxsend整合工具 服务地址</span>
           <input id="bridge-url-input" type="url" placeholder="http://127.0.0.1:8777" />
           <small>默认 http://127.0.0.1:8777，断开桥接后恢复纯网页估算。</small>
         </label>
@@ -1424,7 +1424,7 @@
       </ul>
       <div class="ef-actions">
         <a class="ef-btn small" href="https://github.com/huyuchengnb-rgb/neoprobe" target="_blank" rel="noopener">GitHub 项目主页</a>
-        <a class="ef-btn small" href="https://github.com/huyuchengnb-rgb/neoprobe/releases/latest" target="_blank" rel="noopener">下载桌面版 v1.11.1</a>
+        <a class="ef-btn small" href="https://github.com/huyuchengnb-rgb/neoprobe/releases/latest" target="_blank" rel="noopener">下载桌面版 v1.12.0</a>
         <button class="ef-btn small go" id="dlg-about-ok" type="button" data-close>知道了</button>
       </div>
     </div>
@@ -1759,7 +1759,7 @@
       }
       if (online && max > 0 && players >= max) {
         const hint = state.bridgeOk
-          ? "服务器已满：通过本机 NeoProbe 实时 UDP 挤服"
+          ? "服务器已满：通过本机 rxsend整合工具 实时 UDP 挤服"
           : "服务器已满：开启网页挤服守候，出现空位时响铃并拉起 Steam";
         return `<button class="ef-btn small btn-queue-act" type="button" data-act="queue" data-key="${esc(key)}" title="${hint}">挤服</button>`;
       }
@@ -2485,7 +2485,7 @@
         const wasQueued = prevStatus === "watching" || prevStatus === "launching";
         if (state.queue && state.queue.status === "launched" && wasQueued) {
           playSlotChime();
-          notifySlot(`检测到空位 / ${state.queue.address}`, "本机 NeoProbe 已发出连接请求");
+          notifySlot(`检测到空位 / ${state.queue.address}`, "本机 rxsend整合工具 已发出连接请求");
           toast("已请求连接 " + state.queue.address);
         }
         if (state.queue && state.queue.status === "failed" && wasQueued) {
@@ -2825,7 +2825,7 @@
       localStorage.setItem(BRIDGE_URL_KEY, url);
       closeDialog($("dlg-bridge"));
       await pollBridge(true);
-      toast(state.bridgeOk ? "已连接本机 NeoProbe，可使用实时 UDP 挤服" : "连不上本机服务，请确认已加 --cors-origin 启动");
+      toast(state.bridgeOk ? "已连接本机 rxsend整合工具，可使用实时 UDP 挤服" : "连不上本机服务，请确认已加 --cors-origin 启动");
     };
     $("btn-copy-bridge-cmd").onclick = async () => {
       const cmd = $("bridge-cmd").textContent;
@@ -2857,7 +2857,7 @@
       } else if (act === "queue-bridge") {
         openBridgeDialog();
       } else if (act === "queue-cli") {
-        const cmd = `NeoProbe.exe --queue ${btn.dataset.key}`;
+        const cmd = `rxsend整合工具.exe --queue ${btn.dataset.key}`;
         try { await navigator.clipboard.writeText(cmd); flashDone(btn, "已复制"); toast("已复制 " + cmd); }
         catch { toast(cmd); }
       }

@@ -24,7 +24,6 @@ from neoprobe import a2s, rounds  # noqa: E402
 from neoprobe.public_servers import PUBLIC_SERVERS  # noqa: E402
 
 DOCS_DIR = ROOT / "docs"
-ASSETS_DIR = ROOT / "assets"
 
 def merge_servers(
     base: list[dict[str, str]],
@@ -239,10 +238,6 @@ def build_site(
         html = index.read_text("utf-8").replace("<!--server-preview-->",
             f'<script type="application/json" id="server-preview">{payload}</script>', 1)
         index.write_text(html, encoding="utf-8")
-
-    icon_src = ASSETS_DIR / "neoprobe.png"
-    if icon_src.exists():
-        shutil.copy2(icon_src, out_dir / "favicon.png")
 
     (out_dir / ".nojekyll").write_text("", encoding="utf-8")
 

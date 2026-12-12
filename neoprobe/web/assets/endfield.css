@@ -909,22 +909,17 @@ a.ef-record:is(:hover, :focus-visible) > * {
 .ef-cmdbar .brand {
   display: flex;
   align-items: center;
-  gap: 0.7rem;
+  gap: 0.65rem;
   padding-block: 0.6rem;
   font-stretch: var(--ef-wider);
   font-weight: 800;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  white-space: nowrap;
+  text-transform: none;
+  letter-spacing: normal;
 }
 .ef-cmdbar .seal {
-  display: grid;
-  place-items: center;
   width: 2.25rem;
   height: 2.25rem;
-  background: linear-gradient(-45deg, transparent calc(0.45rem * var(--ef-cut-k)), var(--ef-signal) calc(0.45rem * var(--ef-cut-k) + 0.5px));
-  color: var(--ef-on-signal);
-  font-size: 1.3rem;
-  letter-spacing: 0;
 }
 .ef-cmdbar nav {
   display: flex;

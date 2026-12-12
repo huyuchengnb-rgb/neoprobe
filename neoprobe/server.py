@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path, PurePosixPath
 from urllib.parse import parse_qs, unquote, urlparse
 
-from . import a2s
+from . import APP_TITLE, a2s
 from .manager import QueryManager
 
 WEB_DIR = Path(__file__).parent / "web"
@@ -508,7 +508,7 @@ def serve(manager: QueryManager, host: str = "127.0.0.1", port: int = 8777,
     httpd = create_server(manager, host=host, port=port, cors_origins=cors_origins)
     port = httpd.server_address[1]
     url = f"http://{host}:{port}/"
-    print(f"NeoProbe 已启动: {url}")
+    print(f"{APP_TITLE} 已启动: {url}")
     print(f"数据目录: {manager.data_dir}")
     if open_browser:
         def _open() -> None:
