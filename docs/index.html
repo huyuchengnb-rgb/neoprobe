@@ -1213,7 +1213,7 @@
           <ul class="ef-ledger uplink-ledger">
             <li><span>A2S 状态源</span><span class="ef-field" id="snap-text">快照加载中…</span></li>
             <li><span>回合接口</span><span class="ef-field" id="rounds-text">回合直连中…</span></li>
-            <li><span>本机桥接</span><span class="ef-field" id="bridge-text" title="请运行 v1.11.1 或更新版，允许浏览器访问本地网络，然后点击立即刷新。">正在检测桌面版</span></li>
+            <li><span>延迟来源</span><span class="ef-field" id="bridge-text">网页采样中</span></li>
           </ul>
           <div class="uplink-acts">
             <button class="ef-btn small go" id="btn-refresh" type="button">立即刷新</button>
@@ -1260,7 +1260,7 @@
                 <th class="col-map" data-sort="map">地图</th>
                 <th class="col-round" data-sort="rounds">回合 / 剩余</th>
                 <th class="num" data-sort="players">人数</th>
-                <th class="num col-lat" id="th-lat" data-sort="rtt" title="本机到游戏服的 A2S 往返耗时。请打开新版桌面端并允许本地网络访问。">本机延迟</th>
+                <th class="num col-lat" id="th-lat" data-sort="rtt" title="按延迟排序。≈ 表示网页估算，实际游戏延迟可能不同。">估算延迟</th>
                 <th class="col-mode" data-sort="mode">游戏 / 回合模式</th>
                 <th class="col-events">战局事件</th>
                 <th class="col-addr" data-sort="address">地址</th>
@@ -1278,8 +1278,8 @@
         </div>
       </section>
 
-      <p class="ef-notice page-notice" data-flag="挤服说明">
-        <span>打开新版 NeoProbe 桌面端并允许浏览器访问本地网络，即可自动显示本机延迟。“—”表示暂无本机测量。网页守候使用站点快照，实时挤服请点“本机桥接”。</span>
+      <p class="ef-notice page-notice" data-flag="延迟说明">
+        <span>“≈”为网页估算，依据浏览器访问回合接口的耗时和各服在同批快照中的延迟差异。实际游戏延迟可能不同。需要本机 UDP 实测或实时挤服时，点击“本机桥接”。</span>
       </p>
     </section>
 
@@ -1367,8 +1367,13 @@
   <dialog id="dlg-bridge" class="ef-dialog">
     <div class="ef-panel cut-br">
       <span class="ef-eyebrow slash">LOCAL BRIDGE</span>
-      <h2>连接本机 NeoProbe（1 秒实时 UDP 挤服）</h2>
-      <p>只看延迟时，打开新版桌面端即可。浏览器若提示访问本地网络，请点允许。若要用网页控制实时挤服，请另行运行以下命令，再点击“连接并同步”。</p>
+      <h2>延迟来源与本机桥接</h2>
+      <p>默认使用网页估算，无需安装程序。选择桌面实测时，请运行 NeoProbe v1.11.1 或更新版，并允许浏览器访问本地网络。</p>
+      <div class="ef-actions">
+        <button class="ef-btn small" id="dlg-estimate" type="button">纯网页估算</button>
+        <button class="ef-btn small" id="dlg-measure" type="button">桌面实测</button>
+      </div>
+      <p>要通过网页控制实时挤服，请在本机执行以下命令，点击“连接并同步”。</p>
       <div class="cmd-box">
         <code id="bridge-cmd">NeoProbe.exe --serve --cors-origin https://s0yor1n.cv</code>
         <button class="ef-btn small" id="btn-copy-bridge-cmd" type="button">复制</button>
@@ -1377,10 +1382,9 @@
         <label class="field">
           <span>本机 / 自建 NeoProbe 服务地址</span>
           <input id="bridge-url-input" type="url" placeholder="http://127.0.0.1:8777" />
-          <small>默认 http://127.0.0.1:8777，留空或点“断开桥接”将切回网页快照。</small>
+          <small>默认 http://127.0.0.1:8777，断开桥接后恢复纯网页估算。</small>
         </label>
         <div class="ef-actions" style="margin-top:1rem">
-          <button class="ef-btn small danger" id="dlg-bridge-off" type="button">断开桥接</button>
           <button class="ef-btn small" id="dlg-bridge-cancel" type="button" data-close>取消</button>
           <button class="ef-btn small go" id="dlg-bridge-connect" type="submit">连接并同步</button>
         </div>
@@ -1425,6 +1429,7 @@
   </dialog>
 
   <script src="./assets/round-info.js?v=2"></script>
+  <script src="./assets/web-latency.js?v=1"></script>
   <script src="./assets/local-latency.js?v=1"></script>
   <script type="module">
     import { patchRows, wireTheme, wireDialogs, wireReadouts, scramble, closeDialog, toast as efToast, flashDone } from "./assets/fx.js?v=2";
@@ -1464,6 +1469,9 @@
     const DEFAULT_ROUNDS_API = "https://neomio.nigigasaki.live/status.php";
     const DEFAULT_BRIDGE_URL = "http://127.0.0.1:8777";
     const ROUNDS_URL_KEY = "neoprobe.pages.roundsUrl";
+    const LATENCY_MODE_KEY = "neoprobe.pages.latencyMode";
+    const latencyMode = localStorage.getItem(LATENCY_MODE_KEY);
+    const estimates = window.webLatency;
     const BRIDGE_URL_KEY = "neoprobe.pages.bridgeUrl";
     const FILTER_KEY = "neoprobe.pages.filter";
 
@@ -1498,7 +1506,8 @@
       roundsAuto: true,
       backoffSec: 0,
       nextRoundsAt: 0,
-      bridgeUrl: (localStorage.getItem(BRIDGE_URL_KEY) || "").replace(/\/+$/, ""),
+      desktopLatency: latencyMode === "desktop",
+      bridgeUrl: latencyMode === "bridge" ? (localStorage.getItem(BRIDGE_URL_KEY) || "").replace(/\/+$/, "") : "",
       bridgeOk: false,
       bridgeError: "",
       bridgeRev: null,
@@ -1666,6 +1675,19 @@
       } catch { return false; }
     }
 
+    function estimating() {
+      return !state.desktopLatency && !localBridge();
+    }
+
+    function latencyLabel() {
+      return estimating() ? "估算延迟" : "本机延迟";
+    }
+
+    function displayedRtt(s) {
+      if (!estimating()) return localRtt(s);
+      return s.state === "ok" ? estimates.get(s.address) : null;
+    }
+
     function localRtt(s) {
       if (!localBridge()) return window.localLatency.get(s.address);
       const age = Date.now() / 1000 - s.checked_at;
@@ -1674,7 +1696,7 @@
     }
 
     function pollLatency(force = false) {
-      if (localBridge()) return;
+      if (!state.desktopLatency || localBridge()) return;
       return window.localLatency.poll(() => {
         if (!localBridge()) { renderChips(); render(); }
       }, force);
@@ -1688,7 +1710,7 @@
         case "map": return (i.map || "").toLowerCase();
         case "rounds": return r && r.rounds_left != null ? r.rounds_left : -1;
         case "players": return i.players ?? -1;
-        case "rtt": return localRtt(s);
+        case "rtt": return displayedRtt(s);
         case "mode": return gamemode(s).toLowerCase();
         case "address": return s.address.toLowerCase();
         default: return 0;
@@ -1749,7 +1771,7 @@
       const max = i.max_players ?? 0;
       const ratio = max > 0 ? Math.min(1, players / max) : 0;
       const full = isServerFull(s);
-      const rtt = localRtt(s);
+      const rtt = displayedRtt(s);
       const title = i.name || s.label || s.address;
       const mode = gamemode(s);
       const round = roundFor(s);
@@ -1789,8 +1811,8 @@
           </div>
         </td>
         <td class="num col-lat">
-          <span class="compact-label">本机延迟</span>
-          <span class="lat-val ${latCls}">${rtt != null ? Math.round(rtt) + " ms" : "—"}</span>
+          <span class="compact-label">${latencyLabel()}</span>
+          <span class="lat-val ${latCls}" title="${estimating() ? "网页估算，含回合接口处理时间，可能与游戏内延迟不同" : "本机 A2S 实测"}">${rtt != null ? (estimating() ? "≈" : "") + rtt + " ms" : "—"}</span>
         </td>
         <td class="col-mode">
           <span class="compact-label">游戏 / 回合模式</span>
@@ -2052,7 +2074,7 @@
       $("list-summary").textContent = `${list.length} / ${state.servers.length} 台`;
       patchRows($("tbody"), list, rowHtml, detailHtml, state.openKey, openingKey, animateRows);
       $("sort-compact").value = state.sortKey;
-      $("th-lat").textContent = "本机延迟" +
+      $("th-lat").textContent = latencyLabel() +
         (state.sortKey === "rtt" ? (state.sortDir > 0 ? " ▲" : " ▼") : "");
       restoreScrolls(scrolls);
       tickCountdowns();
@@ -2070,7 +2092,11 @@
       const bEl = $("bridge-text");
       if (!state.bridgeUrl) {
         bEl.className = "ef-field";
-        bEl.textContent = window.localLatency.status;
+        if (state.desktopLatency) bEl.textContent = window.localLatency.status;
+        else if (estimates.ready) bEl.textContent = "纯网页估算";
+        else if (state.roundsUrl !== DEFAULT_ROUNDS_API) bEl.textContent = "需默认回合接口";
+        else if (!state.roundsAuto || state.liveRoundsMeta?.error) bEl.textContent = "暂无有效样本";
+        else bEl.textContent = "网页采样中";
       } else if (state.bridgeOk) {
         bEl.className = "ef-field warn";
         bEl.textContent = localBridge() ? "已连接（本机 UDP）" : "已连接自建服务";
@@ -2385,6 +2411,8 @@
         const data = await resp.json();
         if (state.bridgeOk || (data.generated_at && data.generated_at === state.snapshot?.generated_at)) return;
         state.snapshot = data;
+        estimates.setSnapshot(data.generated_at, (data.servers || [])
+          .filter(s => s.state === "ok").map(s => [s.address, s.rtt_ms]));
         if (!state.bridgeOk) {
           state.servers = Array.isArray(data.servers) ? data.servers : [];
           updateStats();
@@ -2517,7 +2545,9 @@
       const timer = setTimeout(() => controller.abort(), 8000);
       const sep = source.includes("?") ? "&" : "?";
       try {
+        const start = performance.now();
         const resp = await fetch(`${source}${sep}_=${nowMs}`, { cache: "no-store", signal: controller.signal });
+        const firstByteMs = performance.now() - start;
         if (resp.status === 429) {
           let retryAfter = 0;
           try {
@@ -2543,7 +2573,9 @@
           return;
         }
         state.backoffSec = 0;
-        state.nextRoundsAt = Date.now() + 10000;
+        const warmup = !document.hidden && !resp.redirected && source === DEFAULT_ROUNDS_API
+          && estimates.observe(firstByteMs);
+        state.nextRoundsAt = Date.now() + (warmup && estimating() ? 2000 : 10000);
         state.liveRounds = parsed.map;
         state.liveRoundsMeta = { ok: true, fetched_at: parsed.fetched_at, count: parsed.count };
         updateStats();
@@ -2733,17 +2765,20 @@
     };
 
     function openBridgeDialog() {
-      $("bridge-url-input").value = state.bridgeUrl || DEFAULT_BRIDGE_URL;
+      $("bridge-url-input").value = state.bridgeUrl || localStorage.getItem(BRIDGE_URL_KEY) || DEFAULT_BRIDGE_URL;
+      $("dlg-estimate").textContent = state.bridgeUrl ? "断开并使用网页估算" : "纯网页估算";
       $("dlg-bridge").showModal();
     }
     $("bridge-chip").onclick = openBridgeDialog;
-    $("dlg-bridge-off").onclick = () => {
+    function chooseLatency(desktop) {
+      state.desktopLatency = desktop;
+      localStorage.setItem(LATENCY_MODE_KEY, desktop ? "desktop" : "estimate");
       state.bridgeUrl = "";
       state.bridgeOk = false;
       state.bridgeError = "";
       state.bridgeDetails.clear();
       state.bridgeRev = null;
-      localStorage.removeItem(BRIDGE_URL_KEY);
+      if (!desktop && !estimates.ready && state.roundsAuto) fetchLiveRounds(false);
       if (state.queue && state.queue.mode === "bridge") state.queue = null;
       state.servers = state.snapshot?.servers || [];
       updateStats();
@@ -2753,8 +2788,10 @@
       renderQueue();
       renderChips();
       render();
-      toast("已断开本机桥接，切回网页快照");
-    };
+      toast(desktop ? "已选择桌面实测" : "已切换为纯网页估算");
+    }
+    $("dlg-estimate").onclick = () => chooseLatency(false);
+    $("dlg-measure").onclick = () => chooseLatency(true);
     $("dlg-bridge-connect").onclick = async () => {
       const url = ($("bridge-url-input").value.trim() || DEFAULT_BRIDGE_URL).replace(/\/+$/, "");
       if (url !== state.bridgeUrl && state.bridgeOk) {
@@ -2767,6 +2804,8 @@
       }
       state.bridgeDetails.clear();
       state.bridgeRev = null;
+      state.desktopLatency = false;
+      localStorage.setItem(LATENCY_MODE_KEY, "bridge");
       state.bridgeUrl = url;
       localStorage.setItem(BRIDGE_URL_KEY, url);
       closeDialog($("dlg-bridge"));
@@ -2823,7 +2862,14 @@
     $("dlg-rounds-reset").onclick = () => { $("rounds-url-input").value = DEFAULT_ROUNDS_API; };
     $("dlg-rounds-save").onclick = () => {
       const v = $("rounds-url-input").value.trim() || DEFAULT_ROUNDS_API;
+      if (v !== state.roundsUrl) {
+        estimates.reset();
+        state.liveRounds.clear();
+        state.liveRoundsMeta = null;
+      }
       state.roundsUrl = v;
+      renderChips();
+      render();
       localStorage.setItem(ROUNDS_URL_KEY, v);
       state.backoffSec = 0;
       state.nextRoundsAt = 0;
@@ -3330,6 +3376,7 @@
     pollLatency();
     document.addEventListener("visibilitychange", () => {
       if (document.hidden) return;
+      if (estimates.expire() && estimating()) { renderChips(); render(); }
       tickCountdowns();
       pollLatency(true);
       if (state.bridgeUrl) pollBridge(false);
@@ -3338,6 +3385,7 @@
     setInterval(() => { if (!document.hidden && state.roundsAuto) fetchLiveRounds(false); }, 2000);
     setInterval(() => {
       if (document.hidden) return;
+      if (estimates.expire() && estimating()) { renderChips(); render(); }
       if (state.bridgeUrl) pollBridge(false);
       pollLatency();
     }, 1000);
