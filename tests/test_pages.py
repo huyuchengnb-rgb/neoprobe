@@ -275,6 +275,23 @@ class ServerCorsTest(unittest.TestCase):
 
 
 class OnlineViewTest(unittest.TestCase):
+    def test_mio_policy_and_document_links_match_across_panels(self):
+        sections = []
+        for root in (server.WEB_DIR, build_pages.DOCS_DIR):
+            with self.subTest(root=root):
+                page = (root / "index.html").read_text("utf-8")
+                self.assertIn('href="#rules" id="tab-rules"', page)
+                self.assertIn('id="rx-rules"', page)
+                section = page.split('<section id="view-rules"', 1)[1].split("</section>", 1)[0]
+                sections.append(section)
+                for text in ('datetime="2027-01-01"', "瞄具美化包", "人事主管美化包", "脚步声美化包",
+                             "视为作弊", "允许瞄具换色", "不得通过瞄具获得优势", "0.7.9.7"):
+                    self.assertIn(text, section)
+                self.assertIn('id="mio-rules" href="https://www.kdocs.cn/l/cgGHaGrTnZvj"', section)
+                self.assertIn('id="mio-announcement" href="https://www.kdocs.cn/l/cdFj0kIcjmUO"', section)
+                self.assertNotIn("<iframe", section)
+        self.assertEqual(sections[0], sections[1])
+
     def test_desktop_and_pages_load_online_tools_only_on_demand(self):
         class Elements(HTMLParser):
             def __init__(self):

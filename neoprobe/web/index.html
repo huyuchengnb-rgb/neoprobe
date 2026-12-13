@@ -869,13 +869,16 @@
     }
     .online-bar .ef-actions { gap: 0.4rem; }
     #o4-frame { min-height: 55rem; }
-    @media (max-width: 1000px) {
-      .ef-cmdbar { column-gap: 0.75rem; }
-      .ef-cmdbar nav a { padding-inline: 0.6rem; font-size: 0.9rem; }
+    @media (max-width: 1100px) {
+      .ef-cmdbar { column-gap: 0.65rem; padding-inline: 1rem; }
+      .ef-cmdbar nav a { padding-inline: 0.55rem; font-size: 0.9rem; }
+      .ef-cmdbar nav .tab-extra { display: none; }
+    }
+    @media (max-width: 850px) {
+      .ef-cmdbar nav { order: 3; width: 100%; justify-content: space-between; }
+      .ef-cmdbar nav a { flex: 1 1 auto; min-height: 2.9rem; align-items: center; padding-inline: 0.2rem; }
     }
     @media (max-width: 720px) {
-      .ef-cmdbar nav { order: 3; width: 100%; justify-content: space-between; }
-      .ef-cmdbar nav a { flex: 1 1 auto; min-height: 2.9rem; }
       .online-bar { gap: 0.5rem; padding: 0.6rem; }
       .online-bar .ef-btn { min-height: 2.25rem; }
       .online-frame { height: 75dvh; min-height: 24rem; }
@@ -1106,6 +1109,49 @@
         border-top: 1px solid #2b2b2b;
       }
     }
+    /* MIO 服规摘要随面板分发，外部文档只在用户点击时打开。 */
+    .mio-policy {
+      display: grid;
+      grid-template-columns: 3fr 2fr;
+      gap: 1rem;
+      margin-bottom: 1rem;
+      line-height: 1.65;
+    }
+    .mio-policy h2 { flex-wrap: wrap; font-size: 1.2rem; }
+    .mio-policy time {
+      padding: 0.15rem 0.6rem;
+      color: var(--ef-on-signal);
+      background: var(--ef-signal);
+      font-size: 0.9rem;
+    }
+    .mio-policy p { margin: 0.75rem 0 0; }
+    .mio-policy ol { list-style: decimal-leading-zero; margin: 1rem 0; padding: 0; }
+    .mio-policy li {
+      list-style-position: inside;
+      padding: 0.55rem 0;
+      border-top: 1px solid var(--ef-rule);
+      font-weight: 700;
+    }
+    .mio-policy li::marker { color: var(--ef-ink-2); font-variant-numeric: tabular-nums; }
+    .mio-exception { padding-left: 0.7rem; border-left: 4px solid var(--ef-signal); }
+    .mio-policy aside a {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      padding: 1rem 0.5rem;
+      border-top: 1px solid var(--ef-rule);
+    }
+    .mio-policy aside a::after { content: "↗"; grid-area: 1 / 2 / 3; font-size: 1.4rem; }
+    .mio-policy aside :is(span, p) { grid-column: 1; color: var(--ef-ink-2); font-size: 0.88rem; }
+    .mio-policy aside a:is(:hover, :focus-visible) strong { text-decoration: underline; }
+    @media (max-width: 760px) {
+      .mio-policy { grid-template-columns: 1fr; }
+      #view-rules .ef-head small { display: none; }
+    }
+    @media (max-width: 380px) {
+      .ef-cmdbar nav a { font-size: 0.76rem; }
+      .ef-cmdbar nav a small { display: none; }
+    }
   </style>
 </head>
 <body class="ef ef-contours">
@@ -1129,6 +1175,9 @@
       </a>
       <a href="#wiki" id="tab-wiki" data-view="wiki" role="tab" aria-selected="false">
         RX Wiki<small>MIO</small>
+      </a>
+      <a href="#rules" id="tab-rules" data-view="rules" role="tab" aria-selected="false">
+        <span><span class="tab-extra">MIO </span>服规</span><small>RULES</small>
       </a>
     </nav>
     <div class="util">
@@ -1337,6 +1386,41 @@
       <iframe class="online-frame" id="wiki-frame" title="RX Wiki · MIO 服档案库" sandbox="allow-scripts allow-same-origin allow-popups" referrerpolicy="no-referrer"></iframe>
     </section>
 
+    <section id="view-rules" hidden aria-labelledby="rules-title">
+      <div class="ef-head">
+        <h1 id="rules-title">MIO 服规 <small>// RULES</small></h1>
+        <p>[CN]Neo RXbreach mio服 · 规则摘要，完整规定以服规原文为准。</p>
+      </div>
+      <div class="mio-policy">
+        <article class="ef-panel">
+          <h2>美化包使用限制 <time datetime="2027-01-01">2027 年 1 月 1 日起执行</time></h2>
+          <p>禁止使用以下三类美化包，<strong>一经发现，视为作弊。</strong></p>
+          <ol>
+            <li>瞄具美化包</li>
+            <li>人事主管美化包</li>
+            <li>脚步声美化包</li>
+          </ol>
+          <p class="mio-exception"><strong>允许瞄具换色</strong>，但不得通过瞄具获得优势。</p>
+        </article>
+        <aside class="ef-panel tab-right">
+          <h2>服规与公告 <small>金山文档</small></h2>
+          <a id="mio-rules" href="https://www.kdocs.cn/l/cgGHaGrTnZvj" target="_blank" rel="noopener noreferrer">
+            <strong>完整服务器规则</strong>
+            <span>[CN]Neo RXbreach mio服</span>
+          </a>
+          <a id="mio-announcement" href="https://www.kdocs.cn/l/cdFj0kIcjmUO" target="_blank" rel="noopener noreferrer">
+            <strong>0.7.9.7 版本更新公告</strong>
+            <span>Bug 修复与新增内容</span>
+          </a>
+          <p>原文将在新窗口打开，可能需要登录金山文档。</p>
+        </aside>
+      </div>
+      <div class="ef-actions">
+        <button class="ef-btn small go" id="rules-back" type="button">返回服务器列表</button>
+        <button class="ef-btn small" id="rules-rx" type="button">RX 美化资源站</button>
+      </div>
+    </section>
+
     <!-- ==================== 视图三：RX 美化资源站 ==================== -->
     <section id="view-rx" hidden>
       <div class="ef-head">
@@ -1347,6 +1431,7 @@
       <div class="sub-bar">
         <div class="rx-crumbs" id="rx-crumbs" aria-label="资源目录路径"></div>
         <div class="ef-actions">
+          <button class="ef-btn small" id="rx-rules" type="button">美化包使用规则</button>
           <button class="ef-btn small" id="btn-rx-mode" type="button">切换原站视图</button>
           <a class="ef-btn small" href="https://rx.l1ght.xyz/" target="_blank" rel="noopener">新窗口打开</a>
           <button class="ef-btn small go" id="btn-rx-back" type="button">返回服务器列表</button>
@@ -3199,7 +3284,7 @@
 
     /* ---------------- 主标签切换 ---------------- */
 
-    const tabs = ["servers", "goc", "rx", "wiki"];
+    const tabs = ["servers", "goc", "rx", "wiki", "rules"];
     const views = [...tabs, "o4"];
     function switchView(view, updateHash = true) {
       const v = views.includes(view) ? view : "servers";
@@ -3220,7 +3305,7 @@
         const frame = $("goc-frame");
         if (!frame.dataset.loaded) {
           frame.dataset.loaded = "1";
-          frame.src = "./goc.html?embed=1&v=1.15.0";
+          frame.src = "./goc.html?embed=1&v=1.16.0";
         }
       } else if (v === "wiki" || v === "o4") {
         // Load only on first visit. Keep the browsing context when switching tabs.
@@ -3249,6 +3334,9 @@
     $("btn-o4").onclick = () => switchView("o4");
     $("o4-back").onclick = () => switchView("goc");
     $("o4-reload").onclick = () => { $("o4-frame").src = $("o4-open").href; };
+    $("rules-back").onclick = () => switchView("servers");
+    $("rules-rx").onclick = () => switchView("rx");
+    $("rx-rules").onclick = () => switchView("rules");
     $("wiki-back").onclick = () => switchView("servers");
     $("wiki-links").onclick = e => {
       const button = e.target.closest("button[data-path]");
