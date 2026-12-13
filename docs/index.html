@@ -1133,44 +1133,58 @@
         margin-left: 0;
       }
     }
-    /* MIO 服规摘要随面板分发，外部文档只在用户点击时打开。 */
-    .mio-policy {
-      display: grid;
-      grid-template-columns: 3fr 2fr;
-      gap: 1rem;
-      margin-bottom: 1rem;
-      line-height: 1.65;
+    /* MIO 服规由原站协作视图提供，版本公告的提示可离线阅读。 */
+    #view-rules .online-bar { margin-bottom: 0; }
+    #view-rules .online-bar h1 { display: flex; align-items: baseline; gap: 0.6rem; flex-wrap: wrap; }
+    #view-rules .ef-actions .ef-btn[aria-pressed="true"] {
+      --fill: var(--ef-signal);
+      color: var(--ef-on-signal);
     }
-    .mio-policy h2 { flex-wrap: wrap; font-size: 1.2rem; }
-    .mio-policy time {
+    .mio-source {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.25rem 1rem;
+      flex-wrap: wrap;
+      color: var(--ef-ink-2);
+      font-size: 0.82rem;
+      margin-block: 0.5rem;
+    }
+    #rules-status { font-weight: 700; color: var(--ef-ink); }
+    #rules-frame { height: max(26rem, calc(100dvh - 12rem)); }
+    #view-rules.expanded {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      flex-direction: column;
+      background: var(--ef-panel);
+      overflow: auto;
+    }
+    body:has(#view-rules.expanded) { overflow: hidden; }
+    #view-rules.expanded .mio-source { margin-inline: 0.8rem; }
+    #view-rules.expanded #rules-frame { flex: 1 1 auto; height: auto; min-height: 12rem; }
+    #rules-note { line-height: 1.65; }
+    #rules-note h2 { flex-wrap: wrap; font-size: 1.2rem; }
+    #rules-note time {
       padding: 0.15rem 0.6rem;
       color: var(--ef-on-signal);
       background: var(--ef-signal);
       font-size: 0.9rem;
     }
-    .mio-policy p { margin: 0.75rem 0 0; }
-    .mio-policy ol { list-style: decimal-leading-zero; margin: 1rem 0; padding: 0; }
-    .mio-policy li {
-      list-style-position: inside;
-      padding: 0.55rem 0;
-      border-top: 1px solid var(--ef-rule);
-      font-weight: 700;
-    }
-    .mio-policy li::marker { color: var(--ef-ink-2); font-variant-numeric: tabular-nums; }
+    #rules-note ol { list-style: decimal-leading-zero inside; padding: 0; }
+    #rules-note li { padding: 0.55rem 0; border-top: 1px solid var(--ef-rule); font-weight: 700; }
     .mio-exception { padding-left: 0.7rem; border-left: 4px solid var(--ef-signal); }
-    .mio-policy aside a {
-      display: grid;
-      grid-template-columns: 1fr auto;
-      align-items: center;
-      padding: 1rem 0.5rem;
-      border-top: 1px solid var(--ef-rule);
+    @media (max-width: 1050px) {
+      #view-rules .online-bar h1 span { display: none; }
+      #rules-frame { height: max(24rem, calc(100dvh - 11.5rem)); }
     }
-    .mio-policy aside a::after { content: "↗"; grid-area: 1 / 2 / 3; font-size: 1.4rem; }
-    .mio-policy aside :is(span, p) { grid-column: 1; color: var(--ef-ink-2); font-size: 0.88rem; }
-    .mio-policy aside a:is(:hover, :focus-visible) strong { text-decoration: underline; }
-    @media (max-width: 760px) {
-      .mio-policy { grid-template-columns: 1fr; }
-      #view-rules .ef-head small { display: none; }
+    @media (max-width: 850px) {
+      #view-rules .online-bar { padding: 0.5rem; gap: 0.4rem; }
+      #view-rules .ef-actions { width: 100%; }
+      #view-rules .ef-btn { flex: 1; font-size: 0.8rem; padding-inline: 0.25rem 0.45rem; }
+      #view-rules .online-bar h1 span { display: inline; }
+      #view-rules.expanded h1, #view-rules.expanded .mio-source { display: none; }
+      #rules-frame { height: max(22rem, calc(100dvh - 20rem)); }
     }
     @media (max-width: 380px) {
       .ef-cmdbar nav a { font-size: 0.76rem; }
@@ -1388,38 +1402,39 @@
     </section>
 
     <section id="view-rules" hidden aria-labelledby="rules-title">
-      <div class="ef-head">
-        <h1 id="rules-title">MIO 服规 <small>// RULES</small></h1>
-        <p>[CN]Neo RXbreach mio服 · 规则摘要，完整规定以服规原文为准。</p>
+      <div class="sub-bar online-bar">
+        <h1 id="rules-title">MIO 服规 <span class="ef-field">// [CN]Neo RXbreach mio服</span></h1>
+        <div class="ef-actions" role="group" aria-label="服规文档">
+          <button class="ef-btn small go" id="mio-rules" type="button" aria-pressed="true"
+                  data-url="https://www.kdocs.cn/l/cgGHaGrTnZvj">完整服规</button>
+          <button class="ef-btn small" id="mio-announcement" type="button" aria-pressed="false"
+                  data-url="https://www.kdocs.cn/l/cdFj0kIcjmUO">0.7.9.7 公告</button>
+          <button class="ef-btn small" id="rules-policy" type="button" aria-pressed="false">美化包提示</button>
+        </div>
+        <div class="ef-actions">
+          <button class="ef-btn small" id="rules-reload" type="button">重新加载</button>
+          <button class="ef-btn small" id="rules-expand" type="button" aria-pressed="false">展开阅读</button>
+          <button class="ef-btn small" id="rules-back" type="button">返回服务器</button>
+        </div>
       </div>
-      <div class="mio-policy">
-        <article class="ef-panel">
-          <h2>美化包使用限制 <time datetime="2027-01-01">2027 年 1 月 1 日起执行</time></h2>
-          <p>禁止使用以下三类美化包，<strong>一经发现，视为作弊。</strong></p>
-          <ol>
-            <li>瞄具美化包</li>
-            <li>人事主管美化包</li>
-            <li>脚步声美化包</li>
-          </ol>
-          <p class="mio-exception"><strong>允许瞄具换色</strong>，但不得通过瞄具获得优势。</p>
-        </article>
-        <aside class="ef-panel tab-right">
-          <h2>服规与公告 <small>金山文档</small></h2>
-          <a id="mio-rules" href="https://www.kdocs.cn/l/cgGHaGrTnZvj" target="_blank" rel="noopener noreferrer">
-            <strong>完整服务器规则</strong>
-            <span>[CN]Neo RXbreach mio服</span>
-          </a>
-          <a id="mio-announcement" href="https://www.kdocs.cn/l/cdFj0kIcjmUO" target="_blank" rel="noopener noreferrer">
-            <strong>0.7.9.7 版本更新公告</strong>
-            <span>Bug 修复与新增内容</span>
-          </a>
-          <p>原文将在新窗口打开，可能需要登录金山文档。</p>
-        </aside>
+      <div class="mio-source">
+        <span id="rules-status" role="status"></span>
+        <span id="rules-help">金山文档 · 如出现协作邀请，可关闭提示继续阅读。</span>
       </div>
-      <div class="ef-actions">
-        <button class="ef-btn small go" id="rules-back" type="button">返回服务器列表</button>
-        <button class="ef-btn small" id="rules-rx" type="button">RX 美化资源站</button>
-      </div>
+      <iframe class="online-frame" id="rules-frame" title="MIO 服务器规则原文"
+              sandbox="allow-scripts allow-same-origin allow-forms" referrerpolicy="no-referrer"></iframe>
+      <article class="ef-panel" id="rules-note" hidden>
+        <h2>美化包使用限制 <time datetime="2027-01-01">2027 年 1 月 1 日起执行</time></h2>
+        <p>禁止使用以下三类美化包，<strong>一经发现，视为作弊。</strong></p>
+        <ol>
+          <li>瞄具美化包</li>
+          <li>人事主管美化包</li>
+          <li>脚步声美化包</li>
+        </ol>
+        <p class="mio-exception"><strong>允许瞄具换色</strong>，但不得通过瞄具获得优势。</p>
+        <p>摘自 0.7.9.7 更新公告。此提示可离线查看，后续修订以完整服规为准。</p>
+        <button class="ef-btn small" id="rules-rx" type="button">返回 RX 美化资源站</button>
+      </article>
     </section>
 
     <!-- ==================== 视图三：RX 美化资源站 ==================== -->
@@ -1432,7 +1447,7 @@
       <div class="sub-bar">
         <div class="rx-crumbs" id="rx-crumbs" aria-label="资源目录路径"></div>
         <div class="ef-actions">
-          <button class="ef-btn small" id="rx-rules" type="button">美化包使用规则</button>
+          <button class="ef-btn small" id="rx-rules" type="button">MIO 完整服规</button>
           <button class="ef-btn small" id="btn-rx-mode" type="button">切换原站视图</button>
           <a class="ef-btn small" href="https://rx.l1ght.xyz/" target="_blank" rel="noopener">新窗口打开</a>
           <button class="ef-btn small go" id="btn-rx-back" type="button">返回服务器列表</button>
@@ -1545,7 +1560,7 @@
       </ul>
       <div class="ef-actions">
         <a class="ef-btn small" href="https://github.com/huyuchengnb-rgb/neoprobe" target="_blank" rel="noopener">GitHub 项目主页</a>
-        <a class="ef-btn small" href="https://github.com/huyuchengnb-rgb/neoprobe/releases/latest" target="_blank" rel="noopener">下载桌面版 v1.16.0</a>
+        <a class="ef-btn small" href="https://github.com/huyuchengnb-rgb/neoprobe/releases/latest" target="_blank" rel="noopener">下载桌面版 v1.17.0</a>
         <button class="ef-btn small go" id="dlg-about-ok" type="button" data-close>知道了</button>
       </div>
     </div>
@@ -1555,6 +1570,7 @@
   <script src="./assets/round-info.js?v=3"></script>
   <script src="./assets/web-latency.js?v=2"></script>
   <script src="./assets/local-latency.js?v=1"></script>
+  <script src="./assets/mio-reader.js?v=1"></script>
   <script type="module">
     import { patchRows, wireTheme, wireDialogs, wireReadouts, scramble, closeDialog, toast as efToast, flashDone } from "./assets/fx.js?v=2";
 
@@ -3428,6 +3444,7 @@
 
     /* ---------------- 主视图切换与快捷键 ---------------- */
 
+    const rulesReader = createRulesReader();
     const tabs = ["servers", "goc", "rx", "wiki", "rules"];
     const views = [...tabs, "o4"];
     function switchView(view, updateHash = true) {
@@ -3445,11 +3462,12 @@
         if (active) tab.setAttribute("aria-current", "page");
         else tab.removeAttribute("aria-current");
       }
+      rulesReader.setVisible(v === "rules");
       if (v === "goc") {
         const frame = $("goc-frame");
         if (!frame.dataset.loaded) {
           frame.dataset.loaded = "1";
-          frame.src = "./goc.html?embed=1&v=1.16.0";
+          frame.src = "./goc.html?embed=1&v=1.17.0";
         }
       } else if (v === "wiki" || v === "o4") {
         // Load only on first visit. Keep the browsing context when switching tabs.

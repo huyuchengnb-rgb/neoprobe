@@ -287,9 +287,18 @@ class OnlineViewTest(unittest.TestCase):
                 for text in ('datetime="2027-01-01"', "瞄具美化包", "人事主管美化包", "脚步声美化包",
                              "视为作弊", "允许瞄具换色", "不得通过瞄具获得优势", "0.7.9.7"):
                     self.assertIn(text, section)
-                self.assertIn('id="mio-rules" href="https://www.kdocs.cn/l/cgGHaGrTnZvj"', section)
-                self.assertIn('id="mio-announcement" href="https://www.kdocs.cn/l/cdFj0kIcjmUO"', section)
-                self.assertNotIn("<iframe", section)
+                self.assertIn('data-url="https://www.kdocs.cn/l/cgGHaGrTnZvj"', section)
+                self.assertIn('data-url="https://www.kdocs.cn/l/cdFj0kIcjmUO"', section)
+                self.assertIn('id="rules-frame"', section)
+                self.assertNotIn('target="_blank"', section)
+                self.assertNotIn(' src=', section)
+                self.assertNotIn('allow-top-navigation', section)
+                self.assertIn('rulesReader.setVisible(v === "rules")', page)
+                self.assertIn('src="./assets/mio-reader.js', page)
+        source = json.loads((build_pages.DOCS_DIR / "assets/mio-source.json").read_text("utf-8"))
+        self.assertRegex(source["rules"], r"^[a-zA-Z0-9_-]{6,64}$")
+        self.assertEqual((server.WEB_DIR / "assets/mio-reader.js").read_bytes(),
+                         (build_pages.DOCS_DIR / "assets/mio-reader.js").read_bytes())
         self.assertEqual(sections[0], sections[1])
 
     def test_desktop_and_pages_load_online_tools_only_on_demand(self):
