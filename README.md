@@ -47,7 +47,7 @@
 
 ### 在网页控制本机实时挤服
 
-在程序所在目录执行以下命令。单独下载 EXE 的用户请将命令中的文件名换成 `rxsend.exe`。然后打开[网页版](https://s0yor1n.cv/)，选择 **本机桥接 → 连接并同步**。只看网页估算时无需运行此命令。
+在程序所在目录执行以下命令。只下载了单文件版时，下载页显示的文件名是 `rxsend.exe`，它就是 `rxsend整合器.exe`，重命名与否都不影响使用。然后打开[网页版](https://s0yor1n.cv/)，选择 **本机桥接 → 连接并同步**。只看网页估算时无需运行此命令。
 
 ```powershell
 .\rxsend整合器.exe --serve --cors-origin https://s0yor1n.cv
@@ -59,8 +59,8 @@
 
 ### 1. Windows 桌面软件版（推荐日常使用）
 
-1. 前往 [GitHub Releases](https://github.com/huyuchengnb-rgb/neoprobe/releases/latest) 下载并解压 **Windows 完整包**（`rxsend-1.17.0-win64.zip`）。
-2. 双击 `rxsend整合器.exe`。也可以单独下载并双击 `rxsend.exe`，两个文件的内容相同。
+1. 前往 [GitHub Releases](https://github.com/huyuchengnb-rgb/neoprobe/releases/latest) 下载并解压 **Windows 完整包**（下载页显示为 `rxsend-1.17.0-win64.zip`，解压后即 `rxsend整合器` 全套）。
+2. 双击 `rxsend整合器.exe`。也可以只下载单文件版（下载页显示为 `rxsend.exe`），两个文件的内容相同。
 3. 关闭窗口即完全退出，后台不驻留进程；重复双击会自动激活已打开的窗口。
 
 ### 2. Python 源码与 CLI 命令行
@@ -335,7 +335,7 @@ python tools/release.py            # 一键产出全套成品：exe + pyz + 使�
 python tools/release.py --pyz-only # 未安装 PyInstaller 的环境下仅生成 .pyz
 ```
 
-构建产物保存在 `dist/` 目录。GitHub 下载项使用短文件名 `rxsend.exe`、`rxsend.pyz` 和 `rxsend-1.17.0-win64.zip`，压缩包内保留完整中文名。
+构建产物保存在 `dist/` 目录，文件名一律用中文 `rxsend整合器`。GitHub 会在上传时去掉 Release 资产名里的中文（平台限制），所以下载页显示成 `rxsend.exe`、`rxsend.pyz`、`rxsend-1.17.0-win64.zip`；它们和 `rxsend整合器.exe`、`rxsend整合器.pyz`、`rxsend整合器-1.17.0-win64.zip` 是同一份文件，下载后重命名即可，压缩包内始终是中文名。
 
 | 产物文件 | `v1.17.0` 体积 | 说明 |
 | --- | --- | --- |
