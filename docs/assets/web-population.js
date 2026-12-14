@@ -1,5 +1,18 @@
 // Overlay public A2S counts without changing the saved snapshot or desktop data.
 window.webPopulation = (() => {
+  // A cached batch keeps its original generated_at. Only a response clock can date it.
+  function createClock() {
+    let anchor = null;
+    function now() {
+      return anchor === null ? Date.now() / 1000 : anchor + performance.now() / 1000;
+    }
+    function sync(serverTime) {
+      if (!Number.isFinite(serverTime) || serverTime <= 0) return;
+      anchor = serverTime - performance.now() / 1000;
+    }
+    return { now, sync, synced: () => anchor !== null };
+  }
+
   function valid(info) {
     return Number.isInteger(info?.players) && Number.isInteger(info?.max_players) &&
       info.players >= 0 && info.max_players > 0 && info.max_players <= 255 &&
@@ -46,9 +59,12 @@ window.webPopulation = (() => {
   }
 
   function canTrigger(row, queue, now = Date.now() / 1000) {
+    // The first clock sync may happen after the user started waiting.
+    const started = Number.isFinite(queue.startedTick)
+      ? now - (performance.now() - queue.startedTick) / 1000 : queue.started_at;
     return row?.state === "ok" && valid(row.info) && fresh(row.populationAt, now, 120) &&
-      row.populationAt > Math.max(queue.started_at, queue.lastSample || 0);
+      row.populationAt <= now && row.populationAt > Math.max(started, queue.lastSample || 0);
   }
 
-  return { combine, merge, valid, canTrigger };
+  return { createClock, combine, merge, valid, canTrigger };
 })();

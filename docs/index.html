@@ -1569,7 +1569,7 @@
   <!--server-preview-->
   <script src="./assets/round-info.js?v=3"></script>
   <script src="./assets/web-latency.js?v=2"></script>
-  <script src="./assets/web-population.js?v=1"></script>
+  <script src="./assets/web-population.js?v=2"></script>
   <script src="./assets/local-latency.js?v=1"></script>
   <script src="./assets/mio-reader.js?v=1"></script>
   <script type="module">
@@ -1614,6 +1614,8 @@
     const latencyMode = localStorage.getItem(LATENCY_MODE_KEY);
     const estimates = window.webLatency;
     const population = window.webPopulation;
+    const populationClock = population.createClock();
+    const populationNow = populationClock.now;
     const COUNTS_URL = "https://players.s0yor1n.cv/v1/players";
     const BRIDGE_URL_KEY = "neoprobe.pages.bridgeUrl";
     const FILTER_KEY = "neoprobe.pages.filter";
@@ -1643,7 +1645,6 @@
     const state = {
       snapshot: null,
       population: null,
-      populationSkew: 0,
       servers: [],
       liveRounds: new Map(),
       liveRoundsMeta: null,
@@ -1693,7 +1694,7 @@
 
     function fmtAgo(unixSec) {
       if (!unixSec) return "未知";
-      const diff = Math.max(0, Math.round(Date.now() / 1000 - unixSec));
+      const diff = Math.max(0, Math.round((state.bridgeOk ? Date.now() / 1000 : populationNow()) - unixSec));
       if (diff < 15) return "刚刚";
       if (diff < 60) return `${diff} 秒前`;
       if (diff < 3600) return `${Math.floor(diff / 60)} 分钟前`;
@@ -1891,12 +1892,18 @@
       return list;
     }
 
+    function queueElapsed(q) {
+      if (!q.active) return q.elapsed || 0;
+      if (Number.isFinite(q.startedTick)) return Math.max(0, (performance.now() - q.startedTick) / 1000);
+      return q.started_at ? Math.max(0, Date.now() / 1000 - q.started_at) : (q.elapsed || 0);
+    }
+
     function joinButton(s, online, players, max) {
       const key = s.address;
       const q = state.queue;
       if (q && q.active && q.address === key) {
         if (q.status === "launching") return `<button class="ef-btn small" aria-busy="true" disabled>连接中</button>`;
-        const elapsed = q.started_at ? (Date.now() / 1000 - q.started_at) : (q.elapsed || 0);
+        const elapsed = queueElapsed(q);
         return `<button class="ef-btn small btn-queued" type="button" data-act="queue-stop" data-key="${esc(key)}" title="正在挤服，点击取消">排队 ${fmtSec(elapsed)}</button>`;
       }
       if (online && max > 0 && players >= max) {
@@ -2322,7 +2329,7 @@
       renderCountStatus();
       const q = state.queue;
       if (q && q.active && q.started_at) {
-        const live = fmtSec(now - q.started_at);
+        const live = fmtSec(queueElapsed(q));
         document.querySelectorAll(".btn-queued").forEach((el) => {
           const text = "排队 " + live;
           if (el.textContent !== text) el.textContent = text;
@@ -2388,7 +2395,7 @@
 
       const name = q.label && q.label !== q.address ? `${q.label} / ` : "";
       const people = q.players != null ? `${q.players}/${q.max_players ?? "?"}` : "—";
-      const elapsed = q.active && q.started_at ? Math.max(0, Date.now() / 1000 - q.started_at) : (q.elapsed || 0);
+      const elapsed = queueElapsed(q);
       const modeTag = q.mode === "bridge"
         ? (q.interval ? `本机 UDP / 每 ${q.interval} 秒` : "本机 UDP")
         : "网页守候 / 人数轮询";
@@ -2507,7 +2514,8 @@
         max_players: max,
         reserved: max >= 70 && players != null && players >= 62,
         attempts: 1,
-        started_at: Date.now() / 1000,
+        started_at: populationNow(),
+        startedTick: performance.now(),
         elapsed: 0,
       };
       renderQueue();
@@ -2533,7 +2541,7 @@
           return;
         } catch {}
       }
-      state.queue = { ...q, active: false, status: "cancelled", elapsed: Math.max(0, Date.now() / 1000 - (q.started_at || Date.now() / 1000)) };
+      state.queue = { ...q, active: false, status: "cancelled", elapsed: queueElapsed(q) };
       renderQueue();
       render();
       toast("已取消排队");
@@ -2543,7 +2551,7 @@
       const q = state.queue;
       if (!q || !q.active || q.mode !== "web") return;
       const s = state.servers.find((x) => x.address === q.address);
-      if (!population.canTrigger(s, q, populationNow())) return;
+      if (!populationClock.synced() || !population.canTrigger(s, q, populationNow())) return;
       q.lastSample = s.populationAt;
       const info = s.info;
       q.attempts = (q.attempts || 0) + 1;
@@ -2551,9 +2559,9 @@
       q.max_players = info.max_players;
       q.reserved = info.max_players >= 70 && info.players >= 62;
       if (info.players < info.max_players) {
+        q.elapsed = queueElapsed(q);
         q.active = false;
         q.status = "launched";
-        q.elapsed = Math.max(0, Date.now() / 1000 - (q.started_at || Date.now() / 1000));
         playSlotChime();
         notifySlot(`有空位了！${q.label || q.address}`, `当前人数 ${info.players}/${info.max_players}，正在拉起 Steam 进服`);
         toast(`检测到空位 ${info.players}/${info.max_players}，正在拉起 Steam`);
@@ -2564,10 +2572,6 @@
 
     let populationBusy = false;
     let nextPopulationAt = 0;
-
-    // 本机时钟可能偏几分钟。人数服务带回自己的生成时间，据此校正后再判断"是否过期"，
-    // 否则时间偏快会认为读数来自未来、偏慢会认为刚采的数据已过期，两边都表现为"人数待更新"。
-    const populationNow = () => Date.now() / 1000 + (state.populationSkew || 0);
 
     function mergeCounts() {
       return population.merge(state.snapshot, state.population, populationNow());
@@ -2589,7 +2593,7 @@
     }
 
     async function fetchPopulation(force = false) {
-      if (state.bridgeOk || populationBusy || document.hidden || (!force && Date.now() < nextPopulationAt)) return;
+      if (state.bridgeOk || populationBusy || document.hidden || (!force && performance.now() < nextPopulationAt)) return;
       populationBusy = true;
       renderCountStatus();
       try {
@@ -2599,16 +2603,17 @@
         });
         if (!res.ok) throw new Error("人数查询失败");
         const data = await res.json();
-        if (data?.source !== "rxsend-a2s" || !Number.isFinite(data.generated_at) ||
-            data.generated_at > Date.now() / 1000 + 30 || !data.servers || !Object.keys(data.servers).length)
+        if (data?.source !== "rxsend-a2s") throw new Error("人数来源无效");
+        populationClock.sync(data.server_time);
+        const now = populationNow();
+        if (!Number.isFinite(data.generated_at) || data.generated_at > now + 1 ||
+            now - data.generated_at >= 120 || !data.servers || !Object.keys(data.servers).length)
           throw new Error("无有效人数");
-        const skew = data.generated_at - Date.now() / 1000;
-        state.populationSkew = Math.abs(skew) <= 120 ? skew : 0;
-        state.population = population.combine(state.population, data, populationNow());
-        // Poll after the edge cache expires, even when the previous request took several seconds.
-        nextPopulationAt = Math.max(Date.now() + 5000, Math.min(Date.now() + 30000, data.generated_at * 1000 + 31000));
+        state.population = population.combine(state.population, data, now);
+        const delay = Math.max(5, Math.min(30, data.generated_at + 31 - now));
+        nextPopulationAt = performance.now() + delay * 1000;
       } catch {
-        nextPopulationAt = Date.now() + 15000;
+        nextPopulationAt = performance.now() + 15000;
       } finally {
         populationBusy = false;
         refreshCounts();
@@ -2635,6 +2640,11 @@
         const resp = await fetch("./data/state.json", { cache: "no-cache", signal: AbortSignal.timeout(10000) });
         if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
         const data = await resp.json();
+        // Bootstrap from the same-origin response if the count service is unavailable.
+        if (!populationClock.synced()) {
+          const date = Date.parse(resp.headers.get("Date")) / 1000;
+          populationClock.sync(date + Number(resp.headers.get("Age") || 0));
+        }
         applySnapshot(data);
         if (showToast) toast(`快照已更新（${fmtAgo(data.generated_at)}）`);
       } catch (err) {

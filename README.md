@@ -30,7 +30,7 @@
 
 网页也支持点击 **挤服** 守候空位。网页守候只在收到开始排队后采集的新人数时检查空位，无法保证进服时仍有空位。挤服期间可以切到 [GOC 训练](https://s0yor1n.cv/#goc) 、[O4 练习](https://s0yor1n.cv/#o4)、[RX 资源](https://s0yor1n.cv/#rx) 或 [RX Wiki](https://s0yor1n.cv/#wiki)，队列仍会运行。
 
-**网页版人数来源**　页面可见且未连接完整本机桥接时，浏览器约每 30 秒读取一次[独立人数服务](https://players.s0yor1n.cv/v1/players)。服务通过 [QGS 公开接口](https://api.qgshosting.com/index.html) 按需查询 13 台公开服务器，同一边缘节点缓存 30 秒。每台服务器优先显示较新的读数，独立查询结果有效期为 2 分钟，站点快照有效期为 15 分钟。两者均无效时显示“—”，不计入空位或满员。详情中的昵称名单仍来自单独采集的快照，时间可能不同。
+**网页版人数来源**　页面可见且未连接完整本机桥接时，浏览器约每 30 秒读取一次[独立人数服务](https://players.s0yor1n.cv/v1/players)。服务通过 [QGS 公开接口](https://api.qgshosting.com/index.html) 按需查询 13 台公开服务器，同一边缘节点缓存 30 秒。页面用服务端响应时间校时，缓存命中不会延长读数有效期。每台服务器优先显示较新的读数，独立查询结果有效期为 2 分钟，站点快照有效期为 15 分钟。两者均无效时显示“—”，不计入空位或满员。详情中的昵称名单仍来自单独采集的快照，时间可能不同。
 
 维护公开服列表时，请同步更新 `neoprobe/public_servers.py` 与 `tools/population/worker.mjs` 中的地址，并单独部署 Cloudflare Worker `rxsend-players`。
 
@@ -319,7 +319,7 @@ python tools/scan_ports.py --ports 27000-27900,31000-32000 --timeout 1.6 202.189
 
 仓库内置了完整的静态网页版（[`docs/index.html`](docs/index.html)、[`docs/goc.html`](docs/goc.html)）与定时采集部署工作流（[`.github/workflows/pages.yml`](.github/workflows/pages.yml)）：
 
-1. **云端定时采集**。定时由 Cloudflare Worker 的 Cron Trigger 打拍子（见下面第 4 条）：每 5 分钟检查一次线上快照的年龄，超过 12 分钟才触发一次构建，刚触发过会冷却 10 分钟。构建时会把服务器摘要直接写入页面，玩家名单和规则从 `data/state.json` 加载。浏览器约每 10 秒读取回合接口，独立更新倒计时、回合模式和战局事件。
+1. **云端定时采集**。Cloudflare 每 5 分钟检查一次。站点快照满 12 分钟或无法读取时，Worker 请求 GitHub Actions 构建并部署 Pages。触发成功后进入 10 分钟冷却期，期间只记录心跳。GitHub 另在每小时第 23 分钟安排一次兜底运行，实际执行时间可能延后。构建时会把服务器摘要直接写入页面，玩家名单和规则从 `data/state.json` 加载。浏览器约每 10 秒读取回合接口，独立更新倒计时、回合模式和战局事件。
 2. **Fork 后开启 Pages 步骤**：
    - 将仓库推送到你的 GitHub 账号下（`main` 分支）。
    - 打开仓库 **Settings → Pages → Build and deployment → Source**，选择 **GitHub Actions**。
@@ -329,15 +329,14 @@ python tools/scan_ports.py --ports 27000-27900,31000-32000 --timeout 1.6 202.189
    python tools/build_pages.py --out _site
    python -m http.server 8800 --bind 127.0.0.1 --directory _site
    ```
-4. **定时器挪到 Cloudflare（为什么）**：GitHub 会大幅降频 `schedule` 定时任务（本仓库实测每天只跑 2~4 次，快照一停就是十小时），但 `workflow_dispatch` 不受影响。A2S 走 UDP，Workers 跑不了采集，所以只把"定时"搬过去：Worker 用 Cron Trigger 定期唤醒，发现快照过期就调 GitHub API 触发一次工作流（[`tools/population/worker.mjs`](tools/population/worker.mjs)）。
+4. **配置定时采集**。为 [Worker](tools/population/worker.mjs) 创建仅限目标仓库的 GitHub 细粒度令牌，只授予 Actions 读写和默认的 Metadata 只读权限。通过 Wrangler 隐藏提示输入令牌，避免在命令行、配置文件或代码中写入明文。不要复用 GitHub CLI 登录凭据。
    ```bash
    cd tools/population
-   npx wrangler secret put GITHUB_TOKEN   # GitHub 细粒度 PAT，权限只需 Actions: Read and write
+   npx wrangler secret put PAGES_DISPATCH_TOKEN
    npx wrangler deploy
-   # 自检：应返回 configured: true 与最近一次判定结果
-   curl -H "Origin: https://s0yor1n.cv" https://players.s0yor1n.cv/v1/cron
+   curl https://players.s0yor1n.cv/v1/cron
    ```
-   面板部署等价做法：Workers → 目标 Worker → Settings → Variables 加 `GITHUB_TOKEN`（Secret），Triggers → Cron Triggers 加 `*/5 * * * *`。没部署 Worker 时也不会坏：`pages.yml` 保留了每 6 小时的兜底计划。
+   `configured` 表示已配置符合格式的密钥。请在 [Actions](https://github.com/huyuchengnb-rgb/neoprobe/actions/workflows/pages.yml) 核对对应的 `workflow_dispatch` 是否成功。密钥缺失时仅停用 Worker 触发构建的功能，按需人数查询和 GitHub 兜底计划仍可运行。到期前请更新密钥。
 
 
 ---
@@ -433,7 +432,7 @@ docs/
   data/
     state.json        初始 A2S 快照（Actions 部署时自动生成最新 _site/data/state.json）
 .github/workflows/
-  pages.yml           每 5 分钟定时采集 A2S 快照并部署 GitHub Pages 工作流
+  pages.yml           生成 A2S 快照并部署 Pages，每小时第 23 分钟安排兜底运行
 assets/
   rxsend.svg         RX 图标源文件（安装 resvg-py 后运行 python tools/make_icon.py 重新生成各尺寸）
   rxsend.ico        Windows 应用图标（含 16–256 像素，十种尺寸）

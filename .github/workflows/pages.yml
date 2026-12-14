@@ -3,10 +3,8 @@ name: Deploy NeoProbe Pages
 on:
   push:
     branches: ["main"]
-  # 定时刷新改由 Cloudflare Worker 的 Cron Trigger 负责（tools/population/worker.mjs）：
-  # GitHub 自己的 schedule 会被大幅降频（实测每天只跑 2~4 次，快照一停就是十小时），
-  # 而 workflow_dispatch 不受影响。Worker 每隔几分钟检查线上快照年龄，过期就调这里。
-  # 下面这条只是兜底：Worker 没部署 / 云端挂了时，页面至少每小时还会自己更新一次。
+  # Cloudflare 每 5 分钟检查一次，快照满 12 分钟或读取失败时触发，成功后冷却 10 分钟。
+  # GitHub 每小时第 23 分钟安排兜底运行，实际执行时间可能延后。
   schedule:
     - cron: "23 * * * *"
   workflow_dispatch:

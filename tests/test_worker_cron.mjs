@@ -42,7 +42,7 @@ function harness(initial = null) {
 test("stale snapshot dispatches the Pages workflow with a bearer token", async () => {
   const calls = stubFetch({ snapshotAge: 3600 });
   const { store, deps } = harness();
-  const result = await maybeDispatch({ GITHUB_TOKEN: "t0k" }, NOW, deps);
+  const result = await maybeDispatch({ PAGES_DISPATCH_TOKEN: "github_pat_test" }, NOW, deps);
 
   assert.equal(result.dispatched, true);
   assert.equal(result.reason, "stale");
@@ -50,7 +50,7 @@ test("stale snapshot dispatches the Pages workflow with a bearer token", async (
   assert.ok(call, "应调用 workflow dispatch");
   assert.equal(call.url, "https://api.github.com/repos/huyuchengnb-rgb/neoprobe/actions/workflows/pages.yml/dispatches");
   assert.equal(call.init.method, "POST");
-  assert.equal(call.init.headers.Authorization, "Bearer t0k");
+  assert.equal(call.init.headers.Authorization, "Bearer github_pat_test");
   assert.deepEqual(JSON.parse(call.init.body), { ref: "main" });
   assert.equal(store.value.last_result, "dispatched");
   assert.equal(store.value.last_dispatch_at, nowSec);
@@ -59,7 +59,7 @@ test("stale snapshot dispatches the Pages workflow with a bearer token", async (
 test("fresh snapshot costs nothing but a HEAD-like read", async () => {
   const calls = stubFetch({ snapshotAge: 60 });
   const { store, deps } = harness();
-  const result = await maybeDispatch({ GITHUB_TOKEN: "t0k" }, NOW, deps);
+  const result = await maybeDispatch({ PAGES_DISPATCH_TOKEN: "github_pat_test" }, NOW, deps);
 
   assert.equal(result.dispatched, false);
   assert.equal(result.reason, "fresh");
@@ -69,11 +69,11 @@ test("fresh snapshot costs nothing but a HEAD-like read", async () => {
 
 test("threshold is the configured 12 minutes by default", async () => {
   const calls = stubFetch({ snapshotAge: DEFAULT_MIN_AGE - 1 });
-  await maybeDispatch({ GITHUB_TOKEN: "t0k" }, NOW, harness().deps);
+  await maybeDispatch({ PAGES_DISPATCH_TOKEN: "github_pat_test" }, NOW, harness().deps);
   assert.equal(dispatches(calls).length, 0, "刚好没到阈值就不该触发");
 
   const calls2 = stubFetch({ snapshotAge: DEFAULT_MIN_AGE + 1 });
-  const r = await maybeDispatch({ GITHUB_TOKEN: "t0k" }, NOW, harness().deps);
+  const r = await maybeDispatch({ PAGES_DISPATCH_TOKEN: "github_pat_test" }, NOW, harness().deps);
   assert.equal(r.dispatched, true);
   assert.equal(dispatches(calls2).length, 1);
 });
@@ -81,7 +81,7 @@ test("threshold is the configured 12 minutes by default", async () => {
 test("cooldown keeps a second tick from queueing another deploy", async () => {
   const calls = stubFetch({ snapshotAge: 3600 });
   const { deps } = harness({ last_dispatch_at: nowSec - 60, last_age: 900 });
-  const result = await maybeDispatch({ GITHUB_TOKEN: "t0k" }, NOW, deps);
+  const result = await maybeDispatch({ PAGES_DISPATCH_TOKEN: "github_pat_test" }, NOW, deps);
 
   assert.equal(result.dispatched, false);
   assert.equal(result.reason, "cooling");
@@ -91,7 +91,7 @@ test("cooldown keeps a second tick from queueing another deploy", async () => {
 test("cooling still writes a heartbeat (dead cron vs. waiting cron)", async () => {
   stubFetch({ snapshotAge: 3600 });
   const { store, deps } = harness({ last_dispatch_at: nowSec - 120, last_age: 900 });
-  await maybeDispatch({ GITHUB_TOKEN: "t0k" }, NOW, deps);
+  await maybeDispatch({ PAGES_DISPATCH_TOKEN: "github_pat_test" }, NOW, deps);
   assert.equal(store.value.checked_at, nowSec, "冷却期也要更新心跳时间");
   assert.equal(store.value.last_check, "cooling");
   assert.equal(store.value.cooling_left, 480);
@@ -100,7 +100,7 @@ test("cooling still writes a heartbeat (dead cron vs. waiting cron)", async () =
 
 test("snapshot unreachable still dispatches (data would otherwise stay stale)", async () => {
   stubFetch({ snapshotFails: true });
-  const result = await maybeDispatch({ GITHUB_TOKEN: "t0k" }, NOW, harness().deps);
+  const result = await maybeDispatch({ PAGES_DISPATCH_TOKEN: "github_pat_test" }, NOW, harness().deps);
   assert.equal(result.dispatched, true);
   assert.equal(result.age, null);
 });
@@ -108,7 +108,7 @@ test("snapshot unreachable still dispatches (data would otherwise stay stale)", 
 test("failed dispatch is reported and does not start the cooldown", async () => {
   stubFetch({ snapshotAge: 3600, dispatchStatus: 403 });
   const { store, deps } = harness();
-  const result = await maybeDispatch({ GITHUB_TOKEN: "bad" }, NOW, deps);
+  const result = await maybeDispatch({ PAGES_DISPATCH_TOKEN: "github_pat_bad" }, NOW, deps);
 
   assert.equal(result.dispatched, false);
   assert.equal(result.reason, "HTTP 403");
@@ -117,7 +117,7 @@ test("failed dispatch is reported and does not start the cooldown", async () => 
 
   // 下一次仍然会重试
   stubFetch({ snapshotAge: 3600 });
-  const retry = await maybeDispatch({ GITHUB_TOKEN: "bad" }, NOW + 300_000, deps);
+  const retry = await maybeDispatch({ PAGES_DISPATCH_TOKEN: "github_pat_bad" }, NOW + 300_000, deps);
   assert.equal(retry.dispatched, true);
 });
 
@@ -178,7 +178,7 @@ function kvStub(initial = null) {
 test("cron state lives in KV so /v1/cron can read it from any colo", async () => {
   stubFetch({ snapshotAge: 60 });
   const { box, ns } = kvStub(null);
-  const result = await maybeDispatch({ GITHUB_TOKEN: "t0k", CRON_STATE: ns }, NOW);
+  const result = await maybeDispatch({ PAGES_DISPATCH_TOKEN: "github_pat_test", CRON_STATE: ns }, NOW);
   assert.equal(result.reason, "fresh");
   assert.equal(box.puts, 1);
   assert.equal(box.value.last_age, 60);
@@ -187,7 +187,7 @@ test("cron state lives in KV so /v1/cron can read it from any colo", async () =>
 test("KV cooldown survives a fresh isolate (that was the bug)", async () => {
   const calls = stubFetch({ snapshotAge: 3600 });
   const { ns } = kvStub({ last_dispatch_at: nowSec - 120, last_age: 900 });
-  const result = await maybeDispatch({ GITHUB_TOKEN: "t0k", CRON_STATE: ns }, NOW);
+  const result = await maybeDispatch({ PAGES_DISPATCH_TOKEN: "github_pat_test", CRON_STATE: ns }, NOW);
   assert.equal(result.reason, "cooling", "KV 里刚触发过就该冷却，不能几分钟内重复排队");
   assert.equal(result.dispatched, false);
   assert.equal(dispatches(calls).length, 0);
@@ -215,12 +215,37 @@ test("/v1/players keeps the origin lock", async () => {
 test("/v1/cron reports the last tick without leaking the token", async () => {
   stubEdge();
   const { default: worker } = await import("../tools/population/worker.mjs");
-  const res = await worker.fetch(request("/v1/cron"), { GITHUB_TOKEN: "secret-value" }, { waitUntil() {} });
+  const res = await worker.fetch(request("/v1/cron"), { PAGES_DISPATCH_TOKEN: "github_pat_secret-value" }, { waitUntil() {} });
   const data = await res.json();
   assert.equal(res.status, 200);
   assert.equal(data.configured, true);
-  assert.equal(JSON.stringify(data).includes("secret-value"), false);
+  assert.equal(JSON.stringify(data).includes("github_pat_secret-value"), false);
   const denied = await worker.fetch(request("/v1/cron", "https://evil.example"), {}, {});
   assert.equal(denied.status, 403);
 });
 
+test("the former CLI binding and non-fine-grained credentials cannot dispatch", async () => {
+  const calls = stubFetch({ snapshotAge: 3600 });
+  for (const env of [{ GITHUB_TOKEN: "github_pat_test" }, { PAGES_DISPATCH_TOKEN: "gho_test" }]) {
+    const { store, deps } = harness();
+    const result = await maybeDispatch(env, NOW, deps);
+    assert.equal(result.reason, "missing-token");
+    assert.equal(store.value.last_check, "missing-token");
+  }
+  assert.equal(calls.length, 0);
+});
+
+test("an edge cache hit dates the response without renewing the cached batch", async () => {
+  const store = stubEdge();
+  const { default: worker } = await import("../tools/population/worker.mjs");
+  const ctx = { waitUntil() {} };
+  await worker.fetch(request("/v1/players"), {}, ctx);
+  const [key] = store.keys();
+  const old = Math.floor(Date.now() / 1000) - 25;
+  store.set(key, Response.json({ generated_at: old, servers: {} }));
+  const response = await worker.fetch(request("/v1/players"), {}, ctx);
+  const data = await response.json();
+  assert.equal(data.generated_at, old);
+  assert.ok(data.server_time - old >= 25);
+  assert.equal(response.headers.get("Cache-Control"), "no-store");
+});

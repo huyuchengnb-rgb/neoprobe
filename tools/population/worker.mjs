@@ -1,13 +1,7 @@
 // Cloudflare Worker for players.s0yor1n.cv. Public list only, no caller-supplied targets.
 //
-// 这里做两件事：
-//   1. fetch  /v1/players —— 13 台公开服的实时人数（上游 HTTP A2S 网关，边缘缓存 30 秒）
-//   2. scheduled()        —— Cloudflare 定时器替 GitHub 的 cron 打拍子
-//
-// 为什么还要经过 GitHub：A2S 走 UDP，Workers 的 connect() 只有 TCP，采集跑不了。
-// 而 GitHub 的 schedule 会被大幅降频（实测每天只跑 2~4 次，快照一停就是十小时），
-// workflow_dispatch 则不受影响。所以定时挪到 Cloudflare：
-// 每次唤醒先看线上快照多旧，超过阈值才触发一次，既保持新鲜又不浪费部署次数。
+// /v1/players 按需查询公开服，独立于 Pages 快照和定时任务。
+// 定时器每 5 分钟检查一次，快照满 12 分钟或读取失败时触发 Pages，成功后冷却 10 分钟。
 
 export const addresses = [
   "43.249.193.77:27076", "43.249.193.77:27265", "43.249.193.77:27852",
@@ -24,7 +18,6 @@ export const SNAPSHOT_URL = origin + "/data/state.json";
 export const DEFAULT_REPO = "huyuchengnb-rgb/neoprobe";
 export const DEFAULT_WORKFLOW = "pages.yml";
 export const DEFAULT_REF = "main";
-// 快照超过 12 分钟就补一次：定时器每 5 分钟看一次，实际节奏约 10~15 分钟。
 export const DEFAULT_MIN_AGE = 720;
 // 刚触发过的冷却。Pages 构建要 1~2 分钟，冷却期内再触发只会白排一次队。
 export const DEFAULT_COOLDOWN = 600;
@@ -133,13 +126,25 @@ async function writeCronState(env = {}, state = {}) {
   }
 }
 
+// Never fall back to a developer's broad GitHub CLI credential.
+function dispatchToken(env) {
+  const token = env?.PAGES_DISPATCH_TOKEN;
+  return typeof token === "string" && token.startsWith("github_pat_") ? token : null;
+}
+
 /**
  * 快照过期就触发一次 Pages 工作流。
  * 返回 { dispatched, reason, age }；不抛异常——定时任务失败不该把 Worker 打挂。
  */
 export async function maybeDispatch(env = {}, now = Date.now(), deps = {}) {
-  const token = env.GITHUB_TOKEN;
-  if (!token) return { dispatched: false, reason: "missing-token" };
+  const token = dispatchToken(env);
+  const writeState = deps.writeState || ((state) => writeCronState(env, state));
+  if (!token) {
+    await writeState({
+      checked_at: Math.floor(now / 1000), last_check: "missing-token", last_result: "disabled",
+    });
+    return { dispatched: false, reason: "missing-token" };
+  }
 
   const repo = env.GITHUB_REPO || DEFAULT_REPO;
   const workflow = env.GITHUB_WORKFLOW || DEFAULT_WORKFLOW;
@@ -147,7 +152,6 @@ export async function maybeDispatch(env = {}, now = Date.now(), deps = {}) {
   const minAge = Number(env.MIN_AGE_SECONDS) > 0 ? Number(env.MIN_AGE_SECONDS) : DEFAULT_MIN_AGE;
   const cooldown = Number(env.COOLDOWN_SECONDS) > 0 ? Number(env.COOLDOWN_SECONDS) : DEFAULT_COOLDOWN;
   const readState = deps.readState || (() => readCronState(env));
-  const writeState = deps.writeState || ((s) => writeCronState(env, s));
   const measure = deps.snapshotAge || snapshotAge;
 
   const last = await readState();
@@ -179,6 +183,7 @@ export async function maybeDispatch(env = {}, now = Date.now(), deps = {}) {
   const resp = await fetch(
     `https://api.github.com/repos/${repo}/actions/workflows/${workflow}/dispatches`, {
       method: "POST",
+      redirect: "manual",
       headers: {
         Authorization: "Bearer " + token,
         Accept: "application/vnd.github+json",
@@ -213,7 +218,7 @@ export default {
       const state = (await readCronState(env)) || {};
       return Response.json({
         ...state,
-        configured: Boolean(env?.GITHUB_TOKEN),
+        configured: Boolean(dispatchToken(env)),
         store: env?.CRON_STATE ? "kv" : "cache",
         target: `${env?.GITHUB_REPO || DEFAULT_REPO}/${env?.GITHUB_WORKFLOW || DEFAULT_WORKFLOW}@${env?.GITHUB_REF || DEFAULT_REF}`,
         min_age_seconds: Number(env?.MIN_AGE_SECONDS) > 0 ? Number(env.MIN_AGE_SECONDS) : DEFAULT_MIN_AGE,
@@ -235,7 +240,8 @@ export default {
         headers: {"Cache-Control": "public, max-age=120"},
       })));
     }
-    return Response.json(snapshot, { headers: {
+    // Add time after cache lookup so a cache hit never renews the samples themselves.
+    return Response.json({ ...snapshot, server_time: Date.now() / 1000 }, { headers: {
       "Access-Control-Allow-Origin": origin,
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",

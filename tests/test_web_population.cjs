@@ -80,3 +80,29 @@ test("only the public catalog can be queried and one bad response does not zero 
   assert.equal(data.servers[addresses[2]], undefined);
   assert.equal(data.servers[addresses[3]].players, 0);
 });
+
+test("clock skew, cache age and a queue started before synchronization", () => {
+  for (const skew of [-60, 60, -300, 300]) {
+    let elapsed = 0;
+    const context = {
+      window: {}, Date: { now: () => (now + skew) * 1000 },
+      performance: { now: () => elapsed * 1000 },
+    };
+    vm.runInNewContext(read("docs/assets/web-population.js"), context);
+    const api = context.window.webPopulation;
+    const clock = api.createClock();
+    const queue = { started_at: clock.now(), startedTick: 0 };
+    const cached = live({ [fish]: info(69, now - 28) });
+    elapsed = 2;
+    clock.sync(now + 2);
+    assert.equal(clock.now(), now + 2);
+    const [row] = api.merge(snapshot, cached, clock.now());
+    assert.equal(row.info.players, 69);
+    assert.equal(api.canTrigger(row, queue, clock.now()), false);
+    const [newRow] = api.merge(snapshot, live({ [fish]: info(68, now + 1) }), clock.now());
+    assert.equal(api.canTrigger(newRow, queue, clock.now()), true);
+    assert.equal(api.canTrigger({ ...row, populationAt: now + 3 }, queue, clock.now()), false);
+    elapsed = 92;
+    assert.equal(api.merge(snapshot, cached, clock.now())[0].state, "unknown");
+  }
+});

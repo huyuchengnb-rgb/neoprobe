@@ -1,13 +1,13 @@
 # Cloudflare Worker：实时人数 + 定时触发 Pages 采集
 #
 # 部署（在本目录执行）：
-#   npx wrangler secret put GITHUB_TOKEN     # 粘 GitHub 细粒度 PAT，权限只需 Actions: Read and write
+#   npx wrangler secret put PAGES_DISPATCH_TOKEN     # 仅目标仓库的细粒度令牌，Actions 读写
 #   npx wrangler deploy
 #
 # 部署后用 curl 自检（应看到 configured: true 与 last_result）：
 #   curl -H "Origin: https://s0yor1n.cv" https://players.s0yor1n.cv/v1/cron
 #
-# 面板部署的话：Workers → 该 Worker → Settings → Variables → 加 GITHUB_TOKEN（类型选 Secret），
+# 面板部署的话：Workers → 该 Worker → Settings → Variables → 加 PAGES_DISPATCH_TOKEN（类型选 Secret），
 # Triggers → Cron Triggers → 加 */5 * * * *。
 
 name = "rxsend-players"
