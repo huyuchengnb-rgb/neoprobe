@@ -4,8 +4,8 @@ on:
   push:
     branches: ["main"]
   schedule:
-    # GitHub Actions shortest cron interval is 5 minutes.
-    - cron: "*/5 * * * *"
+    # Offset from the top of the hour. Player counts also refresh independently.
+    - cron: "3-58/5 * * * *"
   workflow_dispatch:
 
 permissions:

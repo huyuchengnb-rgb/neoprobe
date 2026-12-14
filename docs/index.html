@@ -1279,7 +1279,7 @@
             <small class="ef-field" id="uplink-tag">WEB</small>
           </h2>
           <ul class="ef-ledger uplink-ledger">
-            <li><span>A2S 状态源</span><span class="ef-field" id="snap-text">快照加载中…</span></li>
+            <li><span>人数来源</span><span class="ef-field" id="snap-text">快照加载中…</span></li>
             <li><span>回合接口</span><span class="ef-field" id="rounds-text">回合直连中…</span></li>
             <li><span>延迟来源</span><span class="ef-field" id="bridge-text">网页采样中</span></li>
           </ul>
@@ -1555,8 +1555,8 @@
       <ul class="about-list">
         <li><b>估算延迟</b>　页面预热后至少采样两次，再显示带 ≈ 的估值。采样不足或数据过期时显示“—”。要测量本机到游戏服的 UDP 延迟，请选择“本机桥接 → 桌面实测”。</li>
         <li><b>回合与战局事件</b>　浏览器约每 10 秒读取一次社区回合接口，倒计时每秒更新。点击“详情”可查看当前模式和事件。</li>
-        <li><b>人数与空位</b>　默认来自 GitHub Actions 最近一次采集。请留意“更新于”显示的时间，人数可能已变化。</li>
-        <li><b>进服与挤服</b>　点击“进服”可通过 Steam 连接。满员时，网页依据快照守候。使用完整本机桥接后，默认每半秒探测一次，满员转为空位时立即连接。桌面版启用游戏日志后可识别满员并自动重试。</li>
+        <li><b>人数与空位</b>　约每 30 秒通过独立服务查询人数。人数查询失败时使用近期快照，过期后显示“—”。玩家名单单独采集，可能与当前人数不同。</li>
+        <li><b>进服与挤服</b>　点击“进服”可通过 Steam 连接。满员时，网页依据新采集的人数守候。使用完整本机桥接后，默认每半秒探测一次，满员转为空位时立即连接。桌面版启用游戏日志后可识别满员并自动重试。</li>
       </ul>
       <div class="ef-actions">
         <a class="ef-btn small" href="https://github.com/huyuchengnb-rgb/neoprobe" target="_blank" rel="noopener">GitHub 项目主页</a>
@@ -1569,6 +1569,7 @@
   <!--server-preview-->
   <script src="./assets/round-info.js?v=3"></script>
   <script src="./assets/web-latency.js?v=2"></script>
+  <script src="./assets/web-population.js?v=1"></script>
   <script src="./assets/local-latency.js?v=1"></script>
   <script src="./assets/mio-reader.js?v=1"></script>
   <script type="module">
@@ -1612,6 +1613,8 @@
     const LATENCY_MODE_KEY = "neoprobe.pages.latencyMode";
     const latencyMode = localStorage.getItem(LATENCY_MODE_KEY);
     const estimates = window.webLatency;
+    const population = window.webPopulation;
+    const COUNTS_URL = "https://players.s0yor1n.cv/v1/players";
     const BRIDGE_URL_KEY = "neoprobe.pages.bridgeUrl";
     const FILTER_KEY = "neoprobe.pages.filter";
 
@@ -1639,6 +1642,8 @@
 
     const state = {
       snapshot: null,
+      population: null,
+      populationSkew: 0,
       servers: [],
       liveRounds: new Map(),
       liveRoundsMeta: null,
@@ -1783,7 +1788,7 @@
 
     function isServerFull(s) {
       const i = s.info || {};
-      return s.state === "ok" && (i.max_players || 0) > 0 && (i.players || 0) >= i.max_players;
+      return s.state === "ok" && population.valid(i) && i.players === i.max_players;
     }
 
     function roundCell(s) {
@@ -1861,7 +1866,7 @@
       const f = $("filter").value.trim().toLowerCase();
       let list = state.servers.slice();
       if (state.quickFilter === "open") {
-        list = list.filter((s) => s.state === "ok" && !isServerFull(s));
+        list = list.filter((s) => s.state === "ok" && population.valid(s.info) && !isServerFull(s));
       } else if (state.quickFilter === "full") {
         list = list.filter((s) => isServerFull(s));
       } else if (state.quickFilter === "rounds") {
@@ -1912,8 +1917,8 @@
     function rowHtml(s, idx, animate = false) {
       const i = s.info || {};
       const key = s.address;
-      const online = s.state === "ok";
-      const players = i.players ?? 0;
+      const online = s.state === "ok" && population.valid(i);
+      const players = online ? i.players : null;
       const max = i.max_players ?? 0;
       const ratio = max > 0 ? Math.min(1, players / max) : 0;
       const full = isServerFull(s);
@@ -1925,8 +1930,10 @@
       const no = "No." + String(idx + 1).padStart(2, "0");
 
       const statusBadge = online
-        ? `<span class="ef-state">在线</span>`
-        : `<span class="ef-state is-draft" title="${esc(s.error || "")}">未响应</span>`;
+        ? `<span class="ef-state">${s.populationSource === "snapshot" ? "快照" : "在线"}</span>`
+        : `<span class="ef-state is-draft" title="${esc(s.error || "")}">${s.populationSource === "unknown" ? "人数待更新" : "未响应"}</span>`;
+      const countTitle = !online ? (s.error || "人数暂不可用") : state.bridgeOk ? "本机桥接"
+        : (s.populationSource === "live" ? "独立人数服务" : "站点快照") + " · " + fmtAgo(s.populationAt);
       const fullBadge = full ? `<span class="ef-state is-alert">满员</span>` : "";
       const vacBadge = online && i.vac === 1 ? `<span class="ef-state">VAC</span>` : "";
 
@@ -1949,7 +1956,7 @@
         ${roundCell(s)}
         <td class="num col-players">
           <span class="compact-label">人数</span>
-          <div class="pop-cell">
+          <div class="pop-cell" title="${esc(countTitle)}">
             <span class="pop-num">${online ? `${players}<span class="max"> / ${max}</span>` : "—"}</span>
             <span class="pop-meter${full ? " is-full" : ""}" style="--p:${ratio.toFixed(3)}" aria-hidden="true"></span>
           </div>
@@ -1982,6 +1989,8 @@
       const openCls = opening ? " is-opening" : "";
       const pendingDetails = !state.bridgeOk && state.snapshot?.preview;
       const players = Array.isArray(s.players) ? s.players : [];
+      const rosterTime = state.bridgeOk ? "本机" : "名单快照 · " + fmtAgo(s.checked_at || state.snapshot?.generated_at);
+      const rosterCount = population.valid(i) ? `在线 ${i.players}/${i.max_players}` : "人数待更新";
       const rules = s.rules && typeof s.rules === "object" ? s.rules : {};
       const rf = state.ruleFilter.trim().toLowerCase();
 
@@ -1994,7 +2003,7 @@
             <div class="ptime">${fmtDur(p.duration)}</div>
           </div>`).join("")
         : `<div class="prow" style="grid-template-columns:1fr"><div class="pname" style="color:var(--ef-ink-2)">${
-            pendingDetails ? "正在加载玩家名单…" : s.players_error ? esc(s.players_error) : "当前没有玩家记录，或本次快照未返回玩家名单。"}</div></div>`;
+            pendingDetails ? "正在加载玩家名单…" : s.players_error ? esc(s.players_error) : i.players > 0 ? "已获取在线人数，暂未获取玩家昵称。" : "本次采集没有玩家名单。"}</div></div>`;
 
       const allRuleKeys = Object.keys(rules).sort();
       const ruleKeys = rf ? allRuleKeys.filter((k) => k.toLowerCase().includes(rf) || String(rules[k]).toLowerCase().includes(rf)) : allRuleKeys;
@@ -2009,7 +2018,7 @@
         ["AppID", i.app_id], ["机器人", i.bots],
         ["可见性", i.visibility === 1 ? "私有" : (i.visibility === 0 ? "公开" : null)],
         ["标签", i.tags],
-        ["采样时间", s.checked_at ? new Date(s.checked_at * 1000).toLocaleTimeString("zh-CN", { hour12: false }) : "—"],
+        [state.bridgeOk ? "采样时间" : "快照时间", s.checked_at ? new Date(s.checked_at * 1000).toLocaleTimeString("zh-CN", { hour12: false }) : "—"],
         ["进服命令", `connect ${s.address}`],
       ].filter(([, v]) => v !== undefined && v !== null && v !== "");
 
@@ -2077,8 +2086,8 @@
             </div>
             <div class="dsec" style="--i:1">
               <div class="dsec-head">
-                <h4><span class="ef-eyebrow slash">PLAYERS</span><span>在线玩家</span></h4>
-                <span class="ef-field">${players.length} 位</span>
+                <h4><span class="ef-eyebrow slash">PLAYERS</span><span>玩家名单</span></h4>
+                <span class="ef-field">${rosterCount} ${rosterTime}</span>
               </div>
               <div class="scroll-box">${pHead}${pRows}</div>
             </div>
@@ -2144,15 +2153,15 @@
       let totalCap = 0;
       const bars = state.servers.map((s, idx) => {
         const i = s.info || {};
-        const online = s.state === "ok";
-        const cur = online ? (i.players || 0) : 0;
+        const online = s.state === "ok" && population.valid(i);
+        const cur = online ? i.players : 0;
         const max = online ? (i.max_players || 0) : 0;
         if (online && max > 0) { totalCur += cur; totalCap += max; }
         const ratio = max > 0 ? Math.min(1, cur / max) : 0;
         const full = isServerFull(s);
         const here = state.openKey === s.address;
         const name = i.name || s.label || s.address;
-        const tip = online ? `${name}：${cur}/${max} 人` : `${name}：未响应`;
+        const tip = online ? `${name}：${cur}/${max} 人` : `${name}：人数暂不可用`;
         const cls = [
           !online ? "is-offline" : "",
           full ? "is-over" : "",
@@ -2166,12 +2175,12 @@
       }).join("");
       if (bars !== lastBars) wrap.innerHTML = lastBars = bars;
       const avgPct = totalCap > 0 ? Math.round((totalCur / totalCap) * 100) : 0;
-      $("occ-summary").textContent = `${totalCur} / ${totalCap} (${avgPct}%)`;
+      $("occ-summary").textContent = totalCap ? `${totalCur} / ${totalCap} (${avgPct}%)` : "—";
     }
 
     function updateStats() {
       const all = state.servers;
-      const on = all.filter((s) => s.state === "ok");
+      const on = all.filter((s) => s.state === "ok" && population.valid(s.info));
       const full = on.filter((s) => isServerFull(s));
       const open = on.filter((s) => !isServerFull(s));
       const withRounds = all.filter((s) => hasActiveRound(s));
@@ -2184,9 +2193,9 @@
       $("s-online").textContent = on.length;
       $("nav-online-count").textContent = on.length;
       $("s-total").textContent = all.length;
-      $("s-players").textContent = players;
-      $("s-full").textContent = full.length;
-      $("s-free").textContent = freeSlots;
+      $("s-players").textContent = on.length ? players : "—";
+      $("s-full").textContent = on.length ? full.length : "—";
+      $("s-free").textContent = on.length ? freeSlots : "—";
       $("s-full-box").classList.toggle("is-alert", full.length > 0 && open.length === 0);
       $("fig-online").classList.toggle("is-active-filter", state.quickFilter === "open");
       $("s-full-box").classList.toggle("is-active-filter", state.quickFilter === "full");
@@ -2233,6 +2242,21 @@
       });
     }
 
+    function renderCountStatus() {
+      if (state.bridgeOk || !state.snapshot) return;
+      const rows = state.servers.filter(s => s.populationAt);
+      const live = rows.filter(s => s.populationSource === "live");
+      const latest = Math.max(0, ...rows.map(s => s.populationAt));
+      const partial = rows.length < state.servers.length;
+      const src = $("snap-text");
+      src.className = !live.length || partial ? "ef-field warn" : "ef-field";
+      src.textContent = live.length ? `独立查询 ${live.length}/${state.servers.length} 台`
+        : rows.length ? "站点快照" : populationBusy ? "查询中…" : "暂无新数据";
+      $("cluster-updated").textContent = latest ? "更新于 " + fmtAgo(latest) : "等待人数";
+      $("s-mode-label").textContent = partial ? `已统计 ${rows.length} 台`
+        : live.length === rows.length ? "云端人数" : live.length ? "含快照数据" : "云端快照";
+    }
+
     function renderChips() {
       const bEl = $("bridge-text");
       if (!state.bridgeUrl) {
@@ -2257,15 +2281,9 @@
         $("s-mode-label").textContent = "本机桥接视角";
         $("uplink-tag").textContent = "BRIDGE";
         $("cluster-updated").textContent = "本机实时同步";
-      } else if (state.snapshot && state.snapshot.generated_at) {
-        const age = Date.now() / 1000 - state.snapshot.generated_at;
-        const who = state.snapshot.collector === "github-actions" ? "Actions 快照" : "本地快照";
-        const ago = fmtAgo(state.snapshot.generated_at);
-        sEl.className = age < 900 ? "ef-field" : "ef-field warn";
-        sEl.textContent = `${who} / ${ago}`;
-        $("s-mode-label").textContent = "云端快照视角";
+      } else if (state.snapshot) {
         $("uplink-tag").textContent = "WEB";
-        $("cluster-updated").textContent = `更新于 ${ago}`;
+        renderCountStatus();
       } else {
         sEl.className = "ef-field warn";
         sEl.textContent = "快照未加载";
@@ -2301,12 +2319,7 @@
         if (el.textContent !== text) el.textContent = text;
         el.classList.toggle("cd-done", left <= 0);
       });
-      if (!state.bridgeOk && state.snapshot && state.snapshot.generated_at) {
-        const who = state.snapshot.collector === "github-actions" ? "Actions 快照" : "本地快照";
-        const ago = fmtAgo(state.snapshot.generated_at);
-        $("snap-text").textContent = `${who} / ${ago}`;
-        $("cluster-updated").textContent = `更新于 ${ago}`;
-      }
+      renderCountStatus();
       const q = state.queue;
       if (q && q.active && q.started_at) {
         const live = fmtSec(now - q.started_at);
@@ -2378,7 +2391,7 @@
       const elapsed = q.active && q.started_at ? Math.max(0, Date.now() / 1000 - q.started_at) : (q.elapsed || 0);
       const modeTag = q.mode === "bridge"
         ? (q.interval ? `本机 UDP / 每 ${q.interval} 秒` : "本机 UDP")
-        : "网页守候 / 快照轮询";
+        : "网页守候 / 人数轮询";
       const sig = `${q.active ? "A" : "I"}:${q.status}:${q.address}`;
       const wipe = sig !== prevQueueSig || el.hidden ? " ef-in-wipe" : "";
       prevQueueSig = sig;
@@ -2408,7 +2421,7 @@
             ${q.status === "verifying" ? "<span>请求已发出。停止重试不会断开游戏。</span>" : ""}
             ${q.retry_reason && q.status === "watching" ? `<span>上次${esc(q.retry_reason)}，继续等位 · 已发起 ${esc(q.handoffs)} 次</span>` : ""}
             ${q.reserved ? "<span>当前人数较高，剩余位置可能为预留位。</span>" : ""}
-            ${q.mode !== "bridge" ? `<span>网页守候依赖快照更新。需要实时探测空位时，请连接本机桥接。</span>` : ""}
+            ${q.mode !== "bridge" ? `<span>网页守候只使用排队后采集的新人数。需要实时探测空位时，请连接本机桥接。</span>` : ""}
           </div>` : ""}`;
         return;
       }
@@ -2526,28 +2539,81 @@
       toast("已取消排队");
     }
 
-    function checkWebQueueOnSnapshot() {
+    function checkWebQueueOnCount() {
       const q = state.queue;
       if (!q || !q.active || q.mode !== "web") return;
       const s = state.servers.find((x) => x.address === q.address);
-      if (!s) return;
-      const info = s.info || {};
+      if (!population.canTrigger(s, q, populationNow())) return;
+      q.lastSample = s.populationAt;
+      const info = s.info;
       q.attempts = (q.attempts || 0) + 1;
-      if (s.state === "ok" && info.max_players > 0 && info.players != null) {
-        q.players = info.players;
-        q.max_players = info.max_players;
-        q.reserved = info.max_players >= 70 && info.players >= 62;
-        if (info.players < info.max_players) {
-          q.active = false;
-          q.status = "launched";
-          q.elapsed = Math.max(0, Date.now() / 1000 - (q.started_at || Date.now() / 1000));
-          playSlotChime();
-          notifySlot(`有空位了！${q.label || q.address}`, `当前人数 ${info.players}/${info.max_players}，正在拉起 Steam 进服`);
-          toast(`检测到空位 ${info.players}/${info.max_players}，正在拉起 Steam`);
-          try { window.location.href = `steam://connect/${q.address}`; } catch {}
-        }
+      q.players = info.players;
+      q.max_players = info.max_players;
+      q.reserved = info.max_players >= 70 && info.players >= 62;
+      if (info.players < info.max_players) {
+        q.active = false;
+        q.status = "launched";
+        q.elapsed = Math.max(0, Date.now() / 1000 - (q.started_at || Date.now() / 1000));
+        playSlotChime();
+        notifySlot(`有空位了！${q.label || q.address}`, `当前人数 ${info.players}/${info.max_players}，正在拉起 Steam 进服`);
+        toast(`检测到空位 ${info.players}/${info.max_players}，正在拉起 Steam`);
+        try { window.location.href = `steam://connect/${q.address}`; } catch {}
       }
       renderQueue();
+    }
+
+    let populationBusy = false;
+    let nextPopulationAt = 0;
+
+    // 本机时钟可能偏几分钟。人数服务带回自己的生成时间，据此校正后再判断"是否过期"，
+    // 否则时间偏快会认为读数来自未来、偏慢会认为刚采的数据已过期，两边都表现为"人数待更新"。
+    const populationNow = () => Date.now() / 1000 + (state.populationSkew || 0);
+
+    function mergeCounts() {
+      return population.merge(state.snapshot, state.population, populationNow());
+    }
+
+    function refreshCounts(force = false) {
+      if (state.bridgeOk || !state.snapshot) return;
+      const rows = mergeCounts();
+      if (!force && rows.length === state.servers.length && rows.every((row, i) => {
+        const prev = state.servers[i];
+        return row.populationAt === prev.populationAt && row.populationSource === prev.populationSource &&
+          row.info?.players === prev.info?.players && row.info?.max_players === prev.info?.max_players;
+      })) return;
+      state.servers = rows;
+      updateStats();
+      checkWebQueueOnCount();
+      renderChips();
+      render();
+    }
+
+    async function fetchPopulation(force = false) {
+      if (state.bridgeOk || populationBusy || document.hidden || (!force && Date.now() < nextPopulationAt)) return;
+      populationBusy = true;
+      renderCountStatus();
+      try {
+        const res = await fetch(COUNTS_URL, {
+          credentials: "omit", cache: "no-store", redirect: "error",
+          referrerPolicy: "no-referrer", signal: AbortSignal.timeout(10000),
+        });
+        if (!res.ok) throw new Error("人数查询失败");
+        const data = await res.json();
+        if (data?.source !== "rxsend-a2s" || !Number.isFinite(data.generated_at) ||
+            data.generated_at > Date.now() / 1000 + 30 || !data.servers || !Object.keys(data.servers).length)
+          throw new Error("无有效人数");
+        const skew = data.generated_at - Date.now() / 1000;
+        state.populationSkew = Math.abs(skew) <= 120 ? skew : 0;
+        state.population = population.combine(state.population, data, populationNow());
+        // Poll after the edge cache expires, even when the previous request took several seconds.
+        nextPopulationAt = Math.max(Date.now() + 5000, Math.min(Date.now() + 30000, data.generated_at * 1000 + 31000));
+      } catch {
+        nextPopulationAt = Date.now() + 15000;
+      } finally {
+        populationBusy = false;
+        refreshCounts();
+        renderCountStatus();
+      }
     }
 
     function applySnapshot(data) {
@@ -2556,13 +2622,9 @@
       if (previous && (data.generated_at < previous.generated_at ||
           (!previous.preview && data.generated_at === previous.generated_at))) return;
       state.snapshot = data;
-      state.servers = data.servers;
       estimates.setSnapshot(data.generated_at, data.servers
         .filter(s => s.state === "ok").map(s => [s.address, s.rtt_ms]));
-      updateStats();
-      if (!data.preview) checkWebQueueOnSnapshot();
-      renderChips();
-      render();
+      refreshCounts(true);
     }
 
     let snapshotBusy = false;
@@ -2649,7 +2711,7 @@
         state.bridgeOk = false;
         state.bridgeError = "连接失败";
         if (wasOk) {
-          state.servers = state.snapshot?.servers || [];
+          state.servers = mergeCounts();
           updateStats();
           render();
           if (!state.snapshot) fetchSnapshot(false);
@@ -2914,9 +2976,10 @@
           toast("已触发本机刷新与回合更新");
         } else {
           pollLatency(true);
-          await Promise.all([fetchSnapshot(false), fetchLiveRounds(true)]);
-          checkWebQueueOnSnapshot();
-          toast("已刷新快照与回合数据");
+          await Promise.all([fetchSnapshot(false), fetchLiveRounds(true), fetchPopulation(true)]);
+          refreshCounts();
+          const updated = state.servers.filter(s => s.populationSource === "live").length;
+          toast(updated ? `当前显示 ${updated} 台独立查询结果，采集时间见人数栏` : "独立人数暂不可用，请留意快照时间");
         }
         scrambleCluster(360);
         flashDone(btn, "已刷新");
@@ -2941,7 +3004,7 @@
       state.bridgeRev = null;
       if (!desktop && !estimates.ready && state.roundsAuto) fetchLiveRounds(false);
       if (state.queue && state.queue.mode === "bridge") state.queue = null;
-      state.servers = state.snapshot?.servers || [];
+      state.servers = mergeCounts();
       updateStats();
       if (!state.snapshot) fetchSnapshot(false);
       pollLatency(true);
@@ -2957,7 +3020,7 @@
       const url = ($("bridge-url-input").value.trim() || DEFAULT_BRIDGE_URL).replace(/\/+$/, "");
       if (url !== state.bridgeUrl && state.bridgeOk) {
         state.bridgeOk = false;
-        state.servers = state.snapshot?.servers || [];
+        state.servers = mergeCounts();
         if (state.queue?.mode === "bridge") state.queue = null;
         updateStats();
         renderQueue();
@@ -3554,6 +3617,7 @@
       preview.remove();
     }
     fetchSnapshot(false);
+    fetchPopulation();
     fetchLiveRounds(true);
     if (state.bridgeUrl) pollBridge(true);
     pollLatency();
@@ -3561,11 +3625,18 @@
       if (document.hidden) return;
       if (estimates.expire() && estimating()) { renderChips(); render(); }
       tickCountdowns();
+      refreshCounts();
+      fetchPopulation();
       pollLatency(true);
       if (state.bridgeUrl) pollBridge(false);
       if (state.roundsAuto) fetchLiveRounds(false);
     });
     setInterval(() => { if (!document.hidden && state.roundsAuto) fetchLiveRounds(false); }, 2000);
+    setInterval(() => {
+      if (document.hidden || state.bridgeOk) return;
+      refreshCounts();
+      fetchPopulation();
+    }, 5000);
     setInterval(() => {
       if (document.hidden) return;
       if (estimates.expire() && estimating()) { renderChips(); render(); }

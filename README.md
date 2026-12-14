@@ -24,11 +24,15 @@
 
 | 想做什么 | 如何使用 | 数据来源 |
 | --- | --- | --- |
-| 直接看服、估算延迟 | 打开[网页版](https://s0yor1n.cv/)，无需安装程序或授权本地网络 | 浏览器估算延迟，人数和空位来自最近的服务器快照 |
+| 直接看服、估算延迟 | 打开[网页版](https://s0yor1n.cv/)，无需安装程序或授权本地网络 | 浏览器估算延迟，人数和空位约每 30 秒独立更新 |
 | 在网页看本机实测延迟 | 运行桌面版，在网页选择 **本机桥接 → 桌面实测**，允许浏览器访问本地网络 | 本机向公开游戏服发送 A2S 查询，网页读取测量结果 |
 | 满服时自动尝试进服 | 在[桌面版](https://github.com/huyuchengnb-rgb/neoprobe/releases/latest)点击 **挤服**，或使用下方的完整桥接 | 默认每 **0.5 秒**探测一次，刚从满员降下来时立即请求连接。预启动游戏后，收到满员或超时反馈可自动继续等位 |
 
-网页也支持点击 **挤服** 守候空位。网页守候依赖快照更新，请留意面板上的采集时间。挤服期间可以切到 [GOC 训练](https://s0yor1n.cv/#goc) 、[O4 练习](https://s0yor1n.cv/#o4)、[RX 资源](https://s0yor1n.cv/#rx) 或 [RX Wiki](https://s0yor1n.cv/#wiki)，队列仍会运行。
+网页也支持点击 **挤服** 守候空位。网页守候只在收到开始排队后采集的新人数时检查空位，无法保证进服时仍有空位。挤服期间可以切到 [GOC 训练](https://s0yor1n.cv/#goc) 、[O4 练习](https://s0yor1n.cv/#o4)、[RX 资源](https://s0yor1n.cv/#rx) 或 [RX Wiki](https://s0yor1n.cv/#wiki)，队列仍会运行。
+
+**网页版人数来源**　页面可见且未连接完整本机桥接时，浏览器约每 30 秒读取一次[独立人数服务](https://players.s0yor1n.cv/v1/players)。服务通过 [QGS 公开接口](https://api.qgshosting.com/index.html) 按需查询 13 台公开服务器，同一边缘节点缓存 30 秒。每台服务器优先显示较新的读数，独立查询结果有效期为 2 分钟，站点快照有效期为 15 分钟。两者均无效时显示“—”，不计入空位或满员。详情中的昵称名单仍来自单独采集的快照，时间可能不同。
+
+维护公开服列表时，请同步更新 `neoprobe/public_servers.py` 与 `tools/population/worker.mjs` 中的地址，并单独部署 Cloudflare Worker `rxsend-players`。
 
 ### 如何看延迟
 
@@ -202,7 +206,7 @@ python tools/release.py
 3. 点击满员服的 **挤服**。同一时间只跟踪一个目标，默认每 0.5 秒探测一次。上一条有效响应在 1.5 秒内、人数已满且容量未变时，发现空位立即连接。首次查询就有空位或样本不连续时，仍隔 100 毫秒复核。
 4. 已在运行的游戏通过 Steam 接到切服请求后，整合器仅在本机读取该次请求之后的新增日志。识别到目标服明确返回满员或连接超时后，分别等待 2、4、6 秒再重新探测，最多发起 4 次连接。预留位、其他拒绝、切服和取消会停止重试。点击 **停止重试** 不会断开游戏。
 
-未启用日志或未收到可识别反馈时，面板显示 **已发送请求**，不再自动发送连接。若仍然满员，可点 **仍然满员，继续挤服**。**游戏已连接** 表示客户端报告已连接至目标地址，后续加载、入场和加分仍取决于服务器。纯网页守候使用快照，完整桥接可使用本机排队。
+未启用日志或未收到可识别反馈时，面板显示 **已发送请求**，不再自动发送连接。若仍然满员，可点 **仍然满员，继续挤服**。**游戏已连接** 表示客户端报告已连接至目标地址，后续加载、入场和加分仍取决于服务器。纯网页守候使用近期人数读数，完整桥接可使用本机排队。
 
 ### 4. 身份 / VIP 查询与排查记录
 
@@ -398,6 +402,7 @@ neoprobe/
 tools/
   entry.py            PyInstaller exe 启动入口（双击无参数默认进入 --desktop 原生桌面窗口）
   release.py          一键构建发行版（rxsend整合器.exe + rxsend整合器.pyz + 使用说明.txt + win64.zip）
+  population/worker.mjs  独立人数查询服务（rxsend-players）
   build_pages.py      构建 GitHub Pages 静态站点与并发采集 A2S 快照（data/state.json）
   pack.py             打包纯标准库单文件 dist/rxsend整合器.pyz
   make_icon.py        生成多尺寸应用图标（assets/rxsend.ico）
@@ -408,7 +413,7 @@ tools/
   gmod/               可选 GMod 客户端探针与服务端回合上报 Lua 插件（neoprobe_reporter.lua）
   server/             配套 PHP 回合数据接收端（rounds.php）
 docs/
-  index.html          GitHub Pages 在线网页版主面板（直连 status.php + 消费 A2S 快照 + 本机桥接）
+  index.html          GitHub Pages 在线网页版主面板（直连 status.php + 独立人数服务 + A2S 快照 + 本机桥接）
   goc.html            GitHub Pages 在线版 GOC 奇术终端页面
   favicon.png         站点图标
   assets/
