@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: read
+  actions: read      # 等产物可见那步要读本仓库的 artifacts
   pages: write
   id-token: write
 
@@ -45,6 +46,25 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+
+      # 上传完成到产物能被 API 查到之间有几百毫秒的空档，deploy-pages 立刻查会拿到
+      # "Found 0 artifact(s)" 然后失败（12-14 定时触发那次就栽在这，重跑仍是同一个竞态）。
+      # 这里先确认产物可见再部署，最多等 60 秒。
+      - name: Wait for the pages artifact to be visible
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in $(seq 1 20); do
+            count=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?name=github-pages" \
+              --jq '[.artifacts[] | select(.expired == false)] | length')
+            if [ "${count:-0}" -gt 0 ]; then
+              echo "github-pages artifact visible after ${attempt} check(s)"
+              exit 0
+            fi
+            sleep 3
+          done
+          echo "::error::github-pages artifact never became visible to the API"
+          exit 1
 
       - name: Deploy to GitHub Pages
         id: deployment
