@@ -88,6 +88,16 @@ test("cooldown keeps a second tick from queueing another deploy", async () => {
   assert.equal(calls.length, 0, "冷却期内连快照都不该去拉");
 });
 
+test("cooling still writes a heartbeat (dead cron vs. waiting cron)", async () => {
+  stubFetch({ snapshotAge: 3600 });
+  const { store, deps } = harness({ last_dispatch_at: nowSec - 120, last_age: 900 });
+  await maybeDispatch({ GITHUB_TOKEN: "t0k" }, NOW, deps);
+  assert.equal(store.value.checked_at, nowSec, "冷却期也要更新心跳时间");
+  assert.equal(store.value.last_check, "cooling");
+  assert.equal(store.value.cooling_left, 480);
+  assert.equal(store.value.last_dispatch_at, nowSec - 120, "心跳不能覆盖上次触发时间");
+});
+
 test("snapshot unreachable still dispatches (data would otherwise stay stale)", async () => {
   stubFetch({ snapshotFails: true });
   const result = await maybeDispatch({ GITHUB_TOKEN: "t0k" }, NOW, harness().deps);

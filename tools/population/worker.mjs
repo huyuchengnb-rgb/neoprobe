@@ -152,11 +152,27 @@ export async function maybeDispatch(env = {}, now = Date.now(), deps = {}) {
 
   const last = await readState();
   const since = last?.last_dispatch_at ? now / 1000 - last.last_dispatch_at : Infinity;
-  if (since < cooldown) return { dispatched: false, reason: "cooling", age: last?.last_age ?? null };
+  if (since < cooldown) {
+    // 冷却期也写心跳：否则 /v1/cron 的 checked_at 会停在上一轮，
+    // 分不清"定时器还在跑、只是在等冷却"和"定时器已经死了"。
+    await writeState({
+      ...last,
+      checked_at: Math.floor(now / 1000),
+      last_check: "cooling",
+      cooling_left: Math.round(cooldown - since),
+    });
+    return { dispatched: false, reason: "cooling", age: last?.last_age ?? null };
+  }
 
   const age = await measure(now);
   if (age != null && age < minAge) {
-    await writeState({ ...last, checked_at: Math.floor(now / 1000), last_age: Math.round(age) });
+    await writeState({
+      ...last,
+      checked_at: Math.floor(now / 1000),
+      last_age: Math.round(age),
+      last_check: "fresh",
+      cooling_left: 0,
+    });
     return { dispatched: false, reason: "fresh", age };
   }
 
@@ -178,6 +194,8 @@ export async function maybeDispatch(env = {}, now = Date.now(), deps = {}) {
     checked_at: Math.floor(now / 1000),
     last_age: age == null ? null : Math.round(age),
     last_result: ok ? "dispatched" : "HTTP " + resp.status,
+    last_check: ok ? "dispatched" : "failed",
+    cooling_left: ok ? cooldown : 0,
     // 只有真的触发成功才进冷却，失败了下轮还得再试
     last_dispatch_at: ok ? Math.floor(now / 1000) : last?.last_dispatch_at || null,
     target: `${repo}/${workflow}@${ref}`,
