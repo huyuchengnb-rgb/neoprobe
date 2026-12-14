@@ -30,6 +30,7 @@ export const DEFAULT_MIN_AGE = 720;
 export const DEFAULT_COOLDOWN = 600;
 
 const CRON_CACHE_KEY = "https://players.s0yor1n.cv/cache/cron-v1";
+const CRON_KV_KEY = "cron-state";
 
 export async function query(address) {
   const checked = Date.now();
@@ -93,7 +94,18 @@ export async function snapshotAge(now = Date.now()) {
   }
 }
 
-async function readCronState() {
+/**
+ * 定时器状态。优先写 KV：Cache API 只在当前 colo 可见，/v1/cron 从别处读不到
+ * （首版就踩了：触发成功，自检却一直是空的）。没绑 KV 时退回缓存，功能不受影响。
+ */
+async function readCronState(env = {}) {
+  if (env.CRON_STATE?.get) {
+    try {
+      return await env.CRON_STATE.get(CRON_KV_KEY, "json");
+    } catch {
+      /* 落到缓存 */
+    }
+  }
   try {
     const hit = await caches.default.match(CRON_CACHE_KEY);
     return hit ? await hit.json() : null;
@@ -102,7 +114,15 @@ async function readCronState() {
   }
 }
 
-async function writeCronState(state) {
+async function writeCronState(env = {}, state = {}) {
+  if (env.CRON_STATE?.put) {
+    try {
+      await env.CRON_STATE.put(CRON_KV_KEY, JSON.stringify(state), { expirationTtl: 86400 });
+      return;
+    } catch {
+      /* 落到缓存 */
+    }
+  }
   try {
     // 缓存 1 天，只是给下一次定时器看；丢了最多多触发一次
     await caches.default.put(CRON_CACHE_KEY, Response.json(state, {
@@ -126,8 +146,8 @@ export async function maybeDispatch(env = {}, now = Date.now(), deps = {}) {
   const ref = env.GITHUB_REF || DEFAULT_REF;
   const minAge = Number(env.MIN_AGE_SECONDS) > 0 ? Number(env.MIN_AGE_SECONDS) : DEFAULT_MIN_AGE;
   const cooldown = Number(env.COOLDOWN_SECONDS) > 0 ? Number(env.COOLDOWN_SECONDS) : DEFAULT_COOLDOWN;
-  const readState = deps.readState || readCronState;
-  const writeState = deps.writeState || writeCronState;
+  const readState = deps.readState || (() => readCronState(env));
+  const writeState = deps.writeState || ((s) => writeCronState(env, s));
   const measure = deps.snapshotAge || snapshotAge;
 
   const last = await readState();
@@ -172,8 +192,15 @@ export default {
     if (url.pathname === "/v1/cron") {
       if (request.method !== "GET") return new Response(null, {status: 405});
       if (!sameOrigin) return new Response(null, {status: 403});
-      const state = (await readCronState()) || {};
-      return Response.json({ ...state, configured: Boolean(env?.GITHUB_TOKEN) }, {
+      const state = (await readCronState(env)) || {};
+      return Response.json({
+        ...state,
+        configured: Boolean(env?.GITHUB_TOKEN),
+        store: env?.CRON_STATE ? "kv" : "cache",
+        target: `${env?.GITHUB_REPO || DEFAULT_REPO}/${env?.GITHUB_WORKFLOW || DEFAULT_WORKFLOW}@${env?.GITHUB_REF || DEFAULT_REF}`,
+        min_age_seconds: Number(env?.MIN_AGE_SECONDS) > 0 ? Number(env.MIN_AGE_SECONDS) : DEFAULT_MIN_AGE,
+        cooldown_seconds: Number(env?.COOLDOWN_SECONDS) > 0 ? Number(env.COOLDOWN_SECONDS) : DEFAULT_COOLDOWN,
+      }, {
         headers: {"Access-Control-Allow-Origin": origin, "Cache-Control": "no-store"},
       });
     }

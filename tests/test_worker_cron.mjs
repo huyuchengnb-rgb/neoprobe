@@ -143,6 +143,46 @@ function stubEdge({ counts = 42 } = {}) {
 const request = (path, origin = "https://s0yor1n.cv") =>
   new Request("https://players.s0yor1n.cv" + path, { headers: origin ? { Origin: origin } : {} });
 
+// ---- 定时器状态：KV 优先（跨 colo 可见），没绑定才退回 Cache API ----
+
+function kvStub(initial = null) {
+  const box = { value: initial, puts: 0 };
+  return {
+    box,
+    ns: {
+      async get(key, type) {
+        assert.equal(key, "cron-state");
+        assert.equal(type, "json");
+        return box.value;
+      },
+      async put(key, value, opts) {
+        assert.equal(key, "cron-state");
+        box.puts += 1;
+        box.value = JSON.parse(value);
+        assert.ok(opts?.expirationTtl > 0, "KV 状态应带过期时间");
+      },
+    },
+  };
+}
+
+test("cron state lives in KV so /v1/cron can read it from any colo", async () => {
+  stubFetch({ snapshotAge: 60 });
+  const { box, ns } = kvStub(null);
+  const result = await maybeDispatch({ GITHUB_TOKEN: "t0k", CRON_STATE: ns }, NOW);
+  assert.equal(result.reason, "fresh");
+  assert.equal(box.puts, 1);
+  assert.equal(box.value.last_age, 60);
+});
+
+test("KV cooldown survives a fresh isolate (that was the bug)", async () => {
+  const calls = stubFetch({ snapshotAge: 3600 });
+  const { ns } = kvStub({ last_dispatch_at: nowSec - 120, last_age: 900 });
+  const result = await maybeDispatch({ GITHUB_TOKEN: "t0k", CRON_STATE: ns }, NOW);
+  assert.equal(result.reason, "cooling", "KV 里刚触发过就该冷却，不能几分钟内重复排队");
+  assert.equal(result.dispatched, false);
+  assert.equal(dispatches(calls).length, 0);
+});
+
 test("/v1/players still answers the shape the page validates", async () => {
   stubEdge({ counts: 42 });
   const { default: worker } = await import("../tools/population/worker.mjs");

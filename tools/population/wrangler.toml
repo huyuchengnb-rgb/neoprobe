@@ -12,7 +12,14 @@
 
 name = "rxsend-players"
 main = "worker.mjs"
-compatibility_date = "2026-11-20"
+# 与现有线上脚本保持一致（查 /workers/scripts/rxsend-players/settings 得到的值），
+# 避免迁移时顺手改了兼容性行为。
+compatibility_date = "2026-01-01"
+
+# 只走自定义域名 players.s0yor1n.cv；不开 *.workers.dev 与预览地址，
+# 免得同一份数据多出几个可访问入口（也省得绕过来源限制）。
+workers_dev = false
+preview_urls = false
 
 # 每 5 分钟看一眼线上快照；超过 MIN_AGE_SECONDS 才真的触发，刚触发过则按 COOLDOWN_SECONDS 冷却。
 [triggers]
@@ -24,6 +31,12 @@ GITHUB_WORKFLOW = "pages.yml"
 GITHUB_REF = "main"
 MIN_AGE_SECONDS = "720"
 COOLDOWN_SECONDS = "600"
+
+# 定时器状态存 KV：/v1/cron 从任意 colo 都能读到最近一次判定结果。
+# （Cache API 只在当前 colo 可见，V8 isolate 之间不共享——首版自检一直是空的，就为这个。）
+[[kv_namespaces]]
+binding = "CRON_STATE"
+id = "63f63f3968554299b8d6ccd146eff7c8"
 
 # 自定义域名已在面板绑过；改用 wrangler 部署时再取消注释，
 # 否则脚本名会新建一个 *.workers.dev 而不会替换现有域名。

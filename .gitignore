@@ -25,3 +25,8 @@ desktop.ini
 .DS_Store
 .vscode/
 .idea/
+
+# Wrangler 本地构建缓存
+.wrangler/
+node_modules/
+.dev.vars
