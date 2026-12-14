@@ -1,0 +1,32 @@
+# Cloudflare Worker：实时人数 + 定时触发 Pages 采集
+#
+# 部署（在本目录执行）：
+#   npx wrangler secret put GITHUB_TOKEN     # 粘 GitHub 细粒度 PAT，权限只需 Actions: Read and write
+#   npx wrangler deploy
+#
+# 部署后用 curl 自检（应看到 configured: true 与 last_result）：
+#   curl -H "Origin: https://s0yor1n.cv" https://players.s0yor1n.cv/v1/cron
+#
+# 面板部署的话：Workers → 该 Worker → Settings → Variables → 加 GITHUB_TOKEN（类型选 Secret），
+# Triggers → Cron Triggers → 加 */5 * * * *。
+
+name = "rxsend-players"
+main = "worker.mjs"
+compatibility_date = "2026-11-20"
+
+# 每 5 分钟看一眼线上快照；超过 MIN_AGE_SECONDS 才真的触发，刚触发过则按 COOLDOWN_SECONDS 冷却。
+[triggers]
+crons = ["*/5 * * * *"]
+
+[vars]
+GITHUB_REPO = "huyuchengnb-rgb/neoprobe"
+GITHUB_WORKFLOW = "pages.yml"
+GITHUB_REF = "main"
+MIN_AGE_SECONDS = "720"
+COOLDOWN_SECONDS = "600"
+
+# 自定义域名已在面板绑过；改用 wrangler 部署时再取消注释，
+# 否则脚本名会新建一个 *.workers.dev 而不会替换现有域名。
+# [[routes]]
+# pattern = "players.s0yor1n.cv"
+# custom_domain = true

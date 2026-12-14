@@ -1,4 +1,14 @@
 // Cloudflare Worker for players.s0yor1n.cv. Public list only, no caller-supplied targets.
+//
+// 这里做两件事：
+//   1. fetch  /v1/players —— 13 台公开服的实时人数（上游 HTTP A2S 网关，边缘缓存 30 秒）
+//   2. scheduled()        —— Cloudflare 定时器替 GitHub 的 cron 打拍子
+//
+// 为什么还要经过 GitHub：A2S 走 UDP，Workers 的 connect() 只有 TCP，采集跑不了。
+// 而 GitHub 的 schedule 会被大幅降频（实测每天只跑 2~4 次，快照一停就是十小时），
+// workflow_dispatch 则不受影响。所以定时挪到 Cloudflare：
+// 每次唤醒先看线上快照多旧，超过阈值才触发一次，既保持新鲜又不浪费部署次数。
+
 export const addresses = [
   "43.249.193.77:27076", "43.249.193.77:27265", "43.249.193.77:27852",
   "202.189.23.252:27045", "202.189.23.252:27235", "202.189.23.252:27265",
@@ -9,6 +19,17 @@ export const addresses = [
 const origin = "https://s0yor1n.cv";
 const refreshMs = 30000;
 const keepMs = 120000;
+
+export const SNAPSHOT_URL = origin + "/data/state.json";
+export const DEFAULT_REPO = "huyuchengnb-rgb/neoprobe";
+export const DEFAULT_WORKFLOW = "pages.yml";
+export const DEFAULT_REF = "main";
+// 快照超过 12 分钟就补一次：定时器每 5 分钟看一次，实际节奏约 10~15 分钟。
+export const DEFAULT_MIN_AGE = 720;
+// 刚触发过的冷却。Pages 构建要 1~2 分钟，冷却期内再触发只会白排一次队。
+export const DEFAULT_COOLDOWN = 600;
+
+const CRON_CACHE_KEY = "https://players.s0yor1n.cv/cache/cron-v1";
 
 export async function query(address) {
   const checked = Date.now();
@@ -53,14 +74,112 @@ export async function collect(previous) {
   return { source: "rxsend-a2s", generated_at: Math.floor(now / 1000), fresh, servers, errors };
 }
 
+/** 线上快照多少秒没更新。取不到（Pages 挂了 / 网络失败）返回 null，按"过期"处理。 */
+export async function snapshotAge(now = Date.now()) {
+  try {
+    const resp = await fetch(SNAPSHOT_URL + "?_=" + Math.floor(now / 1000), {
+      headers: { "Cache-Control": "no-cache", "User-Agent": "rxsend-cron/1.0" },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!resp.ok) {
+      await resp.body?.cancel();
+      return null;
+    }
+    const data = await resp.json();
+    if (!Number.isFinite(data?.generated_at)) return null;
+    return Math.max(0, now / 1000 - data.generated_at);
+  } catch {
+    return null;
+  }
+}
+
+async function readCronState() {
+  try {
+    const hit = await caches.default.match(CRON_CACHE_KEY);
+    return hit ? await hit.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+async function writeCronState(state) {
+  try {
+    // 缓存 1 天，只是给下一次定时器看；丢了最多多触发一次
+    await caches.default.put(CRON_CACHE_KEY, Response.json(state, {
+      headers: { "Cache-Control": "public, max-age=86400" },
+    }));
+  } catch {
+    /* 缓存写失败不影响本次触发 */
+  }
+}
+
+/**
+ * 快照过期就触发一次 Pages 工作流。
+ * 返回 { dispatched, reason, age }；不抛异常——定时任务失败不该把 Worker 打挂。
+ */
+export async function maybeDispatch(env = {}, now = Date.now(), deps = {}) {
+  const token = env.GITHUB_TOKEN;
+  if (!token) return { dispatched: false, reason: "missing-token" };
+
+  const repo = env.GITHUB_REPO || DEFAULT_REPO;
+  const workflow = env.GITHUB_WORKFLOW || DEFAULT_WORKFLOW;
+  const ref = env.GITHUB_REF || DEFAULT_REF;
+  const minAge = Number(env.MIN_AGE_SECONDS) > 0 ? Number(env.MIN_AGE_SECONDS) : DEFAULT_MIN_AGE;
+  const cooldown = Number(env.COOLDOWN_SECONDS) > 0 ? Number(env.COOLDOWN_SECONDS) : DEFAULT_COOLDOWN;
+  const readState = deps.readState || readCronState;
+  const writeState = deps.writeState || writeCronState;
+  const measure = deps.snapshotAge || snapshotAge;
+
+  const last = await readState();
+  const since = last?.last_dispatch_at ? now / 1000 - last.last_dispatch_at : Infinity;
+  if (since < cooldown) return { dispatched: false, reason: "cooling", age: last?.last_age ?? null };
+
+  const age = await measure(now);
+  if (age != null && age < minAge) {
+    await writeState({ ...last, checked_at: Math.floor(now / 1000), last_age: Math.round(age) });
+    return { dispatched: false, reason: "fresh", age };
+  }
+
+  const resp = await fetch(
+    `https://api.github.com/repos/${repo}/actions/workflows/${workflow}/dispatches`, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "rxsend-cron/1.0",
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ ref }),
+    });
+  await resp.body?.cancel();
+  const ok = resp.status === 204;
+  await writeState({
+    checked_at: Math.floor(now / 1000),
+    last_age: age == null ? null : Math.round(age),
+    last_result: ok ? "dispatched" : "HTTP " + resp.status,
+    // 只有真的触发成功才进冷却，失败了下轮还得再试
+    last_dispatch_at: ok ? Math.floor(now / 1000) : last?.last_dispatch_at || null,
+    target: `${repo}/${workflow}@${ref}`,
+  });
+  return { dispatched: ok, reason: ok ? "stale" : "HTTP " + resp.status, age, status: resp.status };
+}
+
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    const sameOrigin = !request.headers.has("Origin") || request.headers.get("Origin") === origin;
+    if (url.pathname === "/v1/cron") {
+      if (request.method !== "GET") return new Response(null, {status: 405});
+      if (!sameOrigin) return new Response(null, {status: 403});
+      const state = (await readCronState()) || {};
+      return Response.json({ ...state, configured: Boolean(env?.GITHUB_TOKEN) }, {
+        headers: {"Access-Control-Allow-Origin": origin, "Cache-Control": "no-store"},
+      });
+    }
     if (url.pathname !== "/v1/players" || url.search) return new Response(null, {status: 404});
     if (request.method !== "GET") return new Response(null, {status: 405});
-    if (request.headers.has("Origin") && request.headers.get("Origin") !== origin) {
-      return new Response(null, {status: 403});
-    }
+    if (!sameOrigin) return new Response(null, {status: 403});
     const key = new Request("https://players.s0yor1n.cv/cache/counts-v4");
     const cache = caches.default;
     const cached = await cache.match(key);
@@ -76,5 +195,10 @@ export default {
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
     }});
+  },
+
+  async scheduled(controller, env, ctx) {
+    const result = await maybeDispatch(env);
+    console.log("cron", JSON.stringify(result));
   },
 };
