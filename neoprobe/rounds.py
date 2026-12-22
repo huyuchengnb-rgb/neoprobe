@@ -29,6 +29,7 @@
 from __future__ import annotations
 
 import json
+import re
 import time
 
 DEFAULT_ROUNDS_API = "https://neomio.nigigasaki.live/status.php"
@@ -343,6 +344,92 @@ def _event_ids(value) -> list[str] | None:
     return list(ids)
 
 
+# 部分服务器（如 n!n 服）把实时状态写进了服务器名称，A2S_INFO 的 name 里能看到：
+#   "[CN]Neo RXBreach n!n 正式服 #1|剩余04:28|回合2"
+#   "[CN]Neo RXBreach n!n 正式服 #3|叙事打击 01:56|回合4"
+#   "[CN]Neo RXBreach n!n 正式服 #3|特殊事件进行中|回合4"
+# 社区 status.php 不收录这些服，这里按名称里的字段做只读解析（与网页端
+# docs/assets/round-name.js 同一套规则），解不出就返回 None。
+MAX_NAME_SECONDS = 99 * 60 + 59
+_NAME_REMAIN_RE = re.compile(r"^剩余\s*(\d{1,2}):(\d{2})$", re.ASCII)
+_NAME_ROUND_RE = re.compile(r"^回合\s*(\d{1,3})$", re.ASCII)
+# "叙事打击 01:56" 这类带倒计时的事件名
+_NAME_EVENT_RE = re.compile(r"^([^\d:|]{1,12}?)\s+(\d{1,2}):(\d{2})$", re.ASCII)
+
+
+def parse_name_rounds(name: str | None) -> dict | None:
+    """从服务器名称解析回合状态，返回 {"phase", "remaining", "round"} 或 None。"""
+    if not isinstance(name, str) or "|" not in name:
+        return None
+    # 第一段是服务器本名；插件追加的状态都在后面的 | 片段里。
+    segments = [s.strip() for s in name.split("|")[1:] if s.strip()]
+    if not segments:
+        return None
+
+    remaining: int | None = None
+    round_no: int | None = None
+    event_label = ""
+    status_text = ""
+
+    for seg in segments:
+        m = _NAME_REMAIN_RE.match(seg)
+        if m:
+            sec = int(m.group(1)) * 60 + int(m.group(2))
+            if int(m.group(2)) < 60 and sec <= MAX_NAME_SECONDS:
+                remaining = sec
+            continue
+        m = _NAME_ROUND_RE.match(seg)
+        if m:
+            round_no = int(m.group(1))
+            continue
+        m = _NAME_EVENT_RE.match(seg)
+        if m and int(m.group(3)) < 60:
+            sec = int(m.group(2)) * 60 + int(m.group(3))
+            if sec <= MAX_NAME_SECONDS:
+                event_label = m.group(1).strip()
+                remaining = sec
+            continue
+        # "特殊事件进行中" 这类没有倒计时的状态文本
+        if len(seg) <= 16 and seg.endswith("进行中"):
+            status_text = seg
+
+    if remaining is None and round_no is None and not event_label and not status_text:
+        return None
+
+    # 只有"剩余"且归零时不下结论（可能是等玩家/结算），不编造阶段名。
+    phase = event_label or status_text or (
+        "回合中" if remaining is not None and remaining > 0 else "")
+    return {"phase": phase, "remaining": remaining, "round": round_no}
+
+
+def name_round_dict(key: str, name: str | None, checked_at: float) -> dict | None:
+    """把名称里的回合字段包装成与 RoundStatus.to_dict() 同形的字典。
+
+    额外带 "source": "name"，前端据此区分"社区接口上报"与"名称解析"。
+    """
+    rn = parse_name_rounds(name)
+    if rn is None:
+        return None
+    at = float(checked_at or 0.0)
+    remaining = rn["remaining"]
+    base_name = (name or "").split("|", 1)[0].strip()
+    return {
+        "timer": "countdown" if remaining is not None else "none",
+        "phase": rn["phase"],
+        "rounds_left": rn["round"],
+        "time_left": remaining,
+        "remaining": remaining,
+        "synced_at": round(at, 2),
+        "updated_at": int(at),
+        "stale": at > 0 and (time.time() - at) > 120,
+        "server_name": base_name,
+        "mode_name": "",
+        "current_events": None,
+        "details_expires_at": 0,
+        "source": "name",
+    }
+
+
 def format_clock(seconds: int | None) -> str:
     if seconds is None or seconds < 0:
         return "—"
@@ -356,4 +443,5 @@ def format_clock(seconds: int | None) -> str:
 __all__ = [
     "DEFAULT_ROUNDS_API", "RoundStatus", "FetchResult", "fetch",
     "build_key", "norm_phase", "format_clock", "PHASE_MAP",
+    "parse_name_rounds", "name_round_dict",
 ]

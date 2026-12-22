@@ -6,7 +6,7 @@
 
 **Garry's Mod / Source 服务器监控与自动挤服**
 
-[**打开网页版**](https://s0yor1n.cv/)　·　[**下载 Windows 桌面版 v1.17.0**](https://github.com/huyuchengnb-rgb/neoprobe/releases/latest)　·　[GOC 奇术终端](https://s0yor1n.cv/#goc)　·　[O4 小游戏练习](https://s0yor1n.cv/#o4)　·　[RX 美化资源站](https://s0yor1n.cv/#rx)　·　[RX Wiki](https://s0yor1n.cv/#wiki)　·　[MIO 服规](https://s0yor1n.cv/#rules)
+[**打开网页版**](https://s0yor1n.cv/)　·　[**下载 Windows 桌面版 v1.18.0**](https://github.com/huyuchengnb-rgb/neoprobe/releases/latest)　·　[GOC 奇术终端](https://s0yor1n.cv/#goc)　·　[O4 小游戏练习](https://s0yor1n.cv/#o4)　·　[RX 美化资源站](https://s0yor1n.cv/#rx)　·　[RX Wiki](https://s0yor1n.cv/#wiki)　·　[MIO 服规](https://s0yor1n.cv/#rules)
 
 </div>
 
@@ -63,7 +63,7 @@
 
 ### 1. Windows 桌面软件版（推荐日常使用）
 
-1. 前往 [GitHub Releases](https://github.com/huyuchengnb-rgb/neoprobe/releases/latest) 下载并解压 **Windows 完整包**（下载页显示为 `rxsend-1.17.0-win64.zip`，解压后即 `rxsend整合器` 全套）。
+1. 前往 [GitHub Releases](https://github.com/huyuchengnb-rgb/neoprobe/releases/latest) 下载并解压 **Windows 完整包**（下载页显示为 `rxsend-1.18.0-win64.zip`，解压后即 `rxsend整合器` 全套）。
 2. 双击 `rxsend整合器.exe`。也可以只下载单文件版（下载页显示为 `rxsend.exe`），两个文件的内容相同。
 3. 关闭窗口即完全退出，后台不驻留进程；重复双击会自动激活已打开的窗口。
 
@@ -113,7 +113,7 @@ python tools/release.py
 - **多格式地址添加**：支持直接粘贴 `1.2.3.4:27015`、`play.example.com:27015`、`[2001:db8::1]:27015` 或 `steam://connect/1.2.3.4:27015`。
 - **批量导入与在线目录同步**：支持一行一个或逗号分隔批量添加（自动去重），同时支持从 `server_catalog.php` 自动合并社区新增服务器。
 - **实时 A2S 状态**：在线/离线、人数 `X/Y`、本机真实延迟（多次采样取最优 RTT）、当前地图、Gamemode、VAC 状态。
-- **回合与倒计时列**：显示回合阶段 + 本地走秒倒计时 + 剩余局数；已收录但未开局的服显示「空闲 · 无对局」，未上报的服如实显示「未上报 / `—`」并提供空位节奏与本图持续时长参考。
+- **回合与倒计时列**：显示回合阶段 + 本地走秒倒计时 + 剩余局数；已收录但未开局的服显示「空闲 · 无对局」；`status.php` 未收录但把状态写进服务器名的服（n!n 四台）解析名称显示并标注「名称」；确实没有数据的服如实显示「未上报 / `—`」并提供空位节奏与本图持续时长参考。
 - **展开服务器详情**：查看游戏模式、当前回合模式与战局事件，以及在线玩家、服务器规则和进服命令。回合模式与事件随 `status.php` 更新，过期后清除。
 - **一键进服与自动挤服**：未满员显示「进服」（直接拉起 GMod 并 `+connect`），满员自动变为「挤服」（顶部横幅显示人数、探测次数和等待时长，确认空位后自动发起连接）。
 - **GOC 奇术终端（训练模式）**：顶栏一键切换，内置能量校准、西蒙符印、密码破解、符文转轮 4 关训练与考试计时及背景音乐。
@@ -185,7 +185,8 @@ python tools/release.py
 - **在线目录同步**：自动从 `server_catalog.php` 同步社区服务器列表，新服上线后重启面板即可自动合入。
 - **多级回退与自建上报套件**：
   - 正在游玩的服务器可通过本机客户端探针（`neoprobe_rounds.json`）读取实测回合（列表标注「本机」）。
-  - 未接入 `status.php` 的服务器，详情面板会自动提取 `A2S_RULES` 中的回合参数（单局时长 / 准备阶段 / 回合结束 / 总局数上限），并统计实测**空位节奏**（平均多久空出一次位置）与**本图已持续时间**。
+  - `status.php` 未收录的 n!n 服把「剩余MM:SS / 回合N」写进了 A2S 服务器名，面板从名称解析出倒计时与剩余局数（标注「名称」，随人数刷新；解析规则见 `neoprobe/rounds.py` 的 `parse_name_rounds` 与 `docs/assets/round-name.js`）。
+  - 其余未接入 `status.php` 的服务器，详情面板会自动提取 `A2S_RULES` 中的回合参数（单局时长 / 准备阶段 / 回合结束 / 总局数上限），并统计实测**空位节奏**（平均多久空出一次位置）与**本图已持续时间**。
   - 仓库随附服务端上报插件 `tools/gmod/neoprobe_reporter.lua` 与接收端 `tools/server/rounds.php`，服主部署后将面板回合接口指向 `rounds.php` 即可获得完整回合倒计时。
 
 ### 2. 游戏定位与启动机制
@@ -341,22 +342,22 @@ python tools/scan_ports.py --ports 27000-27900,31000-32000 --timeout 1.6 202.189
 
 ---
 
-## 导出与打包分发（`v1.17.0`）
+## 导出与打包分发（`v1.18.0`）
 
 ```bash
 python tools/release.py            # 一键产出全套成品：exe + pyz + 使用说明 + zip
 python tools/release.py --pyz-only # 未安装 PyInstaller 的环境下仅生成 .pyz
 ```
 
-构建产物保存在 `dist/` 目录，文件名一律用中文 `rxsend整合器`。GitHub 会在上传时去掉 Release 资产名里的中文（平台限制），所以下载页显示成 `rxsend.exe`、`rxsend.pyz`、`rxsend-1.17.0-win64.zip`；它们和 `rxsend整合器.exe`、`rxsend整合器.pyz`、`rxsend整合器-1.17.0-win64.zip` 是同一份文件，下载后重命名即可，压缩包内始终是中文名。
+构建产物保存在 `dist/` 目录，文件名一律用中文 `rxsend整合器`。GitHub 会在上传时去掉 Release 资产名里的中文（平台限制），所以下载页显示成 `rxsend.exe`、`rxsend.pyz`、`rxsend-1.18.0-win64.zip`；它们和 `rxsend整合器.exe`、`rxsend整合器.pyz`、`rxsend整合器-1.18.0-win64.zip` 是同一份文件，下载后重命名即可，压缩包内始终是中文名。
 
-| 产物文件 | `v1.17.0` 体积 | 说明 |
+| 产物文件 | `v1.18.0` 体积 | 说明 |
 | --- | --- | --- |
-| `rxsend整合器.exe` | **16.1 MiB** | Windows 64 位免安装单文件桌面程序，**无需安装 Python**，双击直接打开原生 WebView2 窗口 |
-| `rxsend整合器-1.17.0-win64.zip` | **19.0 MiB** | 完整发行压缩包：含 `rxsend整合器.exe`、`使用说明.txt`、备用 `rxsend整合器.pyz` 及技术说明 |
+| `rxsend整合器.exe` | **16.2 MiB** | Windows 64 位免安装单文件桌面程序，**无需安装 Python**，双击直接打开原生 WebView2 窗口 |
+| `rxsend整合器-1.18.0-win64.zip` | **19.1 MiB** | 完整发行压缩包：含 `rxsend整合器.exe`、`使用说明.txt`、备用 `rxsend整合器.pyz` 及技术说明 |
 | `rxsend整合器.pyz` | **3.1 MiB** | 纯 Python 标准库跨平台单文件归档（需本机已安装 Python 3.10+） |
 
-- **体积构成说明**：`v1.17.0` 将原生 WebView2 桌面壳、**GOC 四关训练（含离线背景音乐 `goc-yuai.mp3`）** 与在线工具的入口打包进了离线资源中（静态资源通过 `sys._MEIPASS` / `pkgutil.get_data` 读取，本地 HTTP 服务支持 `Range` 分片音频流）；因此相比早期纯文本面板，`rxsend整合器.pyz` 为 3.1 MiB，而内嵌了 CPython 运行时的单文件 `rxsend整合器.exe` 为 16.1 MiB。若仅需打包不含额外发行附件的 `.pyz`，也可直接运行 `python tools/pack.py`。
+- **体积构成说明**：`v1.18.0` 将原生 WebView2 桌面壳、**GOC 四关训练（含离线背景音乐 `goc-yuai.mp3`）** 与在线工具的入口打包进了离线资源中（静态资源通过 `sys._MEIPASS` / `pkgutil.get_data` 读取，本地 HTTP 服务支持 `Range` 分片音频流）；因此相比早期纯文本面板，`rxsend整合器.pyz` 为 3.1 MiB，而内嵌了 CPython 运行时的单文件 `rxsend整合器.exe` 为 16.2 MiB。若仅需打包不含额外发行附件的 `.pyz`，也可直接运行 `python tools/pack.py`。
 - **双击与命令行兼容**：
   - 直接双击 `rxsend整合器.exe`（无参数）默认等同于 `--desktop`，启动原生 WebView2 桌面窗口。
   - 若在老旧 Win10 上未安装 WebView2 运行时，可根据弹窗引导安装微软官方运行时，或使用 `rxsend整合器.exe --serve` 切换为浏览器模式（配合环境变量 `NEOPROBE_NO_BROWSER=1` 可静默启动后台服务）。
@@ -388,7 +389,7 @@ node --test tests/test_web_latency.cjs tests/test_round_events.cjs
 
 ```text
 neoprobe/
-  __init__.py         包入口与版本号定义（v1.17.0）
+  __init__.py         包入口与版本号定义（v1.18.0）
   __main__.py         CLI 命令行入口
   a2s.py              Source A2S 协议实现（INFO / PLAYER / RULES、分包重组、Challenge 缓存）
   rounds.py           回合接口与目录客户端（status.php / server_catalog.php、时间差补偿、限流退避）
@@ -438,7 +439,7 @@ assets/
   rxsend.ico        Windows 应用图标（含 16–256 像素，十种尺寸）
   rxsend.png        高清 PNG 图标
   web-preview.png     GitHub 首页的网页版预览
-dist/                 打包导出产物目录（rxsend整合器.exe / rxsend整合器-1.17.0-win64.zip / rxsend整合器.pyz）
+dist/                 打包导出产物目录（rxsend整合器.exe / rxsend整合器-1.18.0-win64.zip / rxsend整合器.pyz）
 tests/
   mock_server.py      本地模拟 Source 服务器（Challenge / 分包 / bzip2 压缩）
   mock_rounds_api.py  本地模拟 status.php 回合接口

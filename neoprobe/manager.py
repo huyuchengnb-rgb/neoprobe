@@ -830,7 +830,15 @@ class QueryManager:
             for key, entry in self._entries.items():
                 item = entry.to_dict(history=history)
                 status = self._rounds.get(key)
-                item["rounds"] = status.to_dict() if status else None
+                if status:
+                    item["rounds"] = status.to_dict()
+                else:
+                    # status.php 未收录的服（n!n）：退回解析 A2S 名称里的「剩余 / 回合」字段
+                    info = entry.info or {}
+                    item["rounds"] = (
+                        rounds.name_round_dict(key, info.get("name"), entry.checked_at or 0.0)
+                        if entry.state == "ok" else None
+                    )
                 item["client"] = clientstate.for_server(entry.address, data=client) if client else None
                 tr = self._slots.get(key)
                 item["slots"] = tr.to_dict() if tr else None

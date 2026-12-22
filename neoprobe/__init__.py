@@ -20,4 +20,4 @@ for _stream in (sys.stdout, sys.stderr):
         pass
 
 APP_TITLE = "rxsend整合器"
-__version__ = "1.17.0"
+__version__ = "1.18.0"

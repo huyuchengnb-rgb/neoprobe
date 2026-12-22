@@ -1811,7 +1811,10 @@
       const c = s.client;
       if (c && (c.left != null || c.phase)) return true;
       const r = s.rounds;
-      return !!(r && (r.rounds_left != null || r.time_left != null));
+      if (!r) return false;
+      if (r.rounds_left != null || r.time_left != null) return true;
+      // 名称解析可能只有阶段（如「特殊事件进行中」）
+      return !!(r.source === "name" && r.phase && r.phase !== "-");
     }
 
     function roundCellSlots(sl, mi) {
@@ -1866,6 +1869,19 @@
       }
 
       const r = s.rounds;
+      // 名称解析：n!n 服把「剩余 / 回合」写进了 A2S 服务器名，status.php 不收录
+      if (r && r.source === "name") {
+        const cd = r.time_left != null
+          ? `<span class="round-time${r.time_left > 0 ? "" : " muted"}" data-cd="${r.time_left}" data-ts="${r.synced_at}">${fmtSec(r.time_left)}</span>`
+          : `<span class="round-time muted">—</span>`;
+        const ph = r.phase && r.phase !== "-" ? `<span class="ef-state">${esc(r.phase)}</span>` : "";
+        const roundsLeft = r.rounds_left != null ? `<span>剩 ${r.rounds_left} 局</span>` : "";
+        const stale = r.stale ? `<span class="ef-state is-draft" title="数据超过 2 分钟未更新">偏旧</span>` : "";
+        return `<td class="col-round" title="解析自服务器名称（服端插件写入的「剩余 / 回合」字段），不是社区回合接口"><div class="round-cell">
+          <div>${cd}</div>
+          <div class="round-meta">${ph}${roundsLeft}<span class="ef-state is-draft">名称</span>${stale}</div>
+        </div></td>`;
+      }
       const hasData = r && (r.rounds_left != null || r.time_left != null);
       if (!hasData && r && r.phase) {
         const idle = /空闲|等待|idle|wait/i.test(r.phase);
@@ -2211,6 +2227,19 @@
           <div><span>数据时间</span><b>${upd}</b></div>
           <div class="round-note">来自本机游戏客户端探针（neoprobe_rounds.lua 每 2 秒写入），反映你当前所在服务器的实时进度。</div>
         </div>`;
+      } else if (r && r.source === "name") {
+        const at = Number(r.synced_at || 0);
+        const upd = at ? new Date(at * 1000).toLocaleTimeString("zh-CN", { hour12: false }) : "—";
+        const cdHtml = r.time_left != null
+          ? `<b class="big" data-cd="${r.time_left}" data-ts="${at}">${fmtSec(r.time_left)}</b>`
+          : `<b class="big" style="color:var(--ef-ink-2)">—</b>`;
+        roundBlock = `<div class="round-box">
+          <div><span>回合阶段</span><b>${esc(r.phase || "—")}</b></div>
+          <div><span>剩余时间</span>${cdHtml}</div>
+          <div><span>剩余局数</span><b>${r.rounds_left != null ? r.rounds_left + " 局" : "—"}</b></div>
+          <div><span>数据时间</span><b>${upd}</b></div>
+          <div class="round-note">数据来源：服务器名称里的实时字段（A2S 服务器名，由服端插件写入，随人数每 30 秒刷新）。倒计时与剩余局数均为服端自报（观测到换局时局数递减）；社区回合接口未收录这台服。</div>
+        </div>`;
       } else if (hasRound) {
         const upd = r.updated_at ? new Date(r.updated_at * 1000).toLocaleTimeString("zh-CN", { hour12: false }) : "—";
         const cdHtml = r.timer === "expired"
@@ -2510,7 +2539,7 @@
           x.address, x.label, x.state, x.error, x.rtt_ms, x.info?.name, x.info?.max_players,
           x.info && x.info.players, x.info && x.info.map, x.info && x.info.tags,
           x.rounds && x.rounds.phase, x.rounds && x.rounds.rounds_left,
-          x.rounds && x.rounds.time_left, x.rounds && x.rounds.timer,
+          x.rounds && x.rounds.time_left, x.rounds && x.rounds.timer, x.rounds && x.rounds.source,
           x.rounds && [x.rounds.mode_name, x.rounds.current_events, Math.floor(x.rounds.details_expires_at)],
           x.client && [x.client.ts, x.client.key, x.client.phase, x.client.left],
           x.mapinfo && [x.mapinfo.map, x.mapinfo.changes, x.mapinfo.since && Math.round(x.mapinfo.since / 30)],
@@ -3323,7 +3352,7 @@
         const frame = $("goc-frame");
         if (!frame.dataset.loaded) {
           frame.dataset.loaded = "1";
-          frame.src = "./goc.html?embed=1&v=1.17.0";
+          frame.src = "./goc.html?embed=1&v=1.18.0";
         }
       } else if (v === "wiki" || v === "o4") {
         // Load only on first visit. Keep the browsing context when switching tabs.
