@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { DEFAULT_MIN_AGE, maybeDispatch } from "../tools/population/worker.mjs";
+import { DEFAULT_MIN_AGE, addresses, maybeDispatch } from "../tools/population/worker.mjs";
 
 const NOW = 1_800_000_000_000;          // 固定时刻，避免依赖真实时钟
 const nowSec = Math.floor(NOW / 1000);
@@ -201,8 +201,11 @@ test("/v1/players still answers the shape the page validates", async () => {
   assert.equal(res.status, 200);
   assert.equal(data.source, "rxsend-a2s");
   assert.equal(data.generated_at, Math.floor(Date.now() / 1000));
-  assert.equal(Object.keys(data.servers).length, 13);
+  assert.equal(Object.keys(data.servers).length, addresses.length);
   assert.equal(data.servers["202.189.10.95:27852"].players, 42);
+  for (const nin of ["43.249.195.159:30303", "43.249.195.159:50304", "202.189.10.44:20202", "202.189.10.44:10101"]) {
+    assert.ok(addresses.includes(nin) && data.servers[nin], "网页人数接口应包含 n!n 服 " + nin);
+  }
 });
 
 test("/v1/players keeps the origin lock", async () => {
