@@ -46,7 +46,9 @@ export async function query(address) {
       max < 1 || max > 255 || online < 0 || online > max) {
     throw new Error("invalid status");
   }
-  return { players: online, max_players: max, checked_at: Math.floor(checked / 1000) };
+  const name = typeof data.server_name === "string" ? data.server_name.trim().slice(0, 200) : "";
+  const map = typeof data.map_name === "string" ? data.map_name.trim().slice(0, 80) : "";
+  return { players: online, max_players: max, checked_at: Math.floor(checked / 1000), name, map };
 }
 
 export async function collect(previous) {

@@ -106,3 +106,29 @@ test("clock skew, cache age and a queue started before synchronization", () => {
     assert.equal(api.merge(snapshot, cached, clock.now())[0].state, "unknown");
   }
 });
+
+test("live name and map ride along so the round column can read the server name", () => {
+  const withName = { ...info(9, now), name: "[CN]Neo RXBreach n!n 正式服 #1|剩余04:28|回合2", map: "rx_site19_cn_beta_final_nin_v3" };
+  const [row] = merge({
+    generated_at: now - 60,
+    servers: [{ address: fish, state: "ok", info: { ...info(0), name: "[CN]old name", map: "old_map" }, players: [] }],
+  }, live({ [fish]: withName }), now);
+  assert.equal(row.info.players, 9);
+  assert.equal(row.info.name, withName.name);
+  assert.equal(row.info.map, withName.map);
+  assert.equal(row.nameAt, now);
+
+  // 快照路径也带 nameAt，取值于快照采集时间
+  const [snapRow] = merge({ generated_at: now - 60, servers: [{ address: fish, state: "ok", info: { ...info(30), name: "x" }, players: [] }] },
+    live({}), now);
+  assert.equal(snapRow.populationSource, "snapshot");
+  assert.equal(snapRow.nameAt, snapRow.checked_at ?? snapRow.populationAt ?? snapRow.nameAt);
+  assert.equal(snapRow.nameAt, now - 60);
+
+  // 上游不带 name/map 时不影响原有字段
+  const [plain] = merge({
+    generated_at: now - 60,
+    servers: [{ address: fish, state: "ok", info: { ...info(30), name: "keep me" }, players: [] }],
+  }, live({ [fish]: info(31, now) }), now);
+  assert.equal(plain.info.name, "keep me");
+});

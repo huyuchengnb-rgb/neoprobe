@@ -1568,6 +1568,7 @@
 
   <!--server-preview-->
   <script src="./assets/round-info.js?v=3"></script>
+  <script src="./assets/round-name.js?v=1"></script>
   <script src="./assets/web-latency.js?v=2"></script>
   <script src="./assets/web-population.js?v=2"></script>
   <script src="./assets/local-latency.js?v=1"></script>
@@ -1782,9 +1783,16 @@
       return fallback && fallback.updated_at > live.updated_at ? fallback : live;
     }
 
+    // 有些服（n!n）把实时状态写进了服务器名称，形如 "…|剩余04:28|回合2"。status.php 没收这些服时用它兜底。
+    function nameRound(s) {
+      return window.roundName ? window.roundName.parse(s.info && s.info.name) : null;
+    }
+
     function hasActiveRound(s) {
       const r = roundFor(s);
-      return !!(r && (r.rounds_left != null || r.time_left != null || (r.phase && r.phase !== "-" && r.phase !== "空闲")));
+      if (r && (r.rounds_left != null || r.time_left != null || (r.phase && r.phase !== "-" && r.phase !== "空闲"))) return true;
+      const rn = nameRound(s);
+      return !!(rn && (rn.phase || (rn.remaining != null && rn.remaining > 0)));
     }
 
     function isServerFull(s) {
@@ -1792,9 +1800,25 @@
       return s.state === "ok" && population.valid(i) && i.players === i.max_players;
     }
 
+    function nameRoundCell(s, rn) {
+      const ts = Number(s.nameAt ?? s.populationAt ?? s.checked_at) || 0;
+      const cd = rn.remaining != null
+        ? `<span class="round-time${rn.remaining > 0 ? "" : " muted"}" data-cd="${rn.remaining}" data-ts="${ts}">${fmtSec(rn.remaining)}</span>`
+        : `<span class="round-time muted">—</span>`;
+      const pill = rn.phase ? `<span class="ef-state">${esc(rn.phase)}</span>` : "";
+      const round = rn.round != null ? `<span>剩 ${rn.round} 局</span>` : "";
+      const tip = "解析自服务器名称（服端插件写入的「剩余 / 回合」字段），不是社区回合接口";
+      return `<td class="col-round" title="${esc(tip)}"><span class="compact-label">回合 / 剩余</span><div class="round-cell">
+        <div>${cd}</div>
+        <div class="round-meta">${pill}${round}<span class="ef-state is-draft">名称</span></div>
+      </div></td>`;
+    }
+
     function roundCell(s) {
       const r = roundFor(s);
       if (!r) {
+        const rn = nameRound(s);
+        if (rn) return nameRoundCell(s, rn);
         return `<td class="col-round"><span class="compact-label">回合 / 剩余</span><div class="round-cell">
           <div><span class="round-time muted">—</span></div>
           <div class="round-meta">暂无回合数据</div>
@@ -2054,6 +2078,20 @@
           <div><span>剩余局数</span><b>${r.rounds_left != null ? r.rounds_left + " 局" : "—"}</b></div>
           <div><span>数据时间</span><b>${upd}${r.stale ? "（偏旧）" : ""}</b></div>
           <div class="round-note">${note ? note + " " : ""}数据来源：${srcText}。</div>
+        </div>`;
+      } else if (nameRound(s)) {
+        const rn = nameRound(s);
+        const at = Number(s.nameAt ?? s.populationAt ?? s.checked_at) || 0;
+        const upd = at ? new Date(at * 1000).toLocaleTimeString("zh-CN", { hour12: false }) : "—";
+        const cdHtml = rn.remaining != null
+          ? `<b class="big" data-cd="${rn.remaining}" data-ts="${at}">${fmtSec(rn.remaining)}</b>`
+          : `<b class="big" style="color:var(--ef-ink-2)">—</b>`;
+        roundBlock = `<div class="round-box">
+          <div><span>回合阶段</span><b>${esc(rn.phase || "—")}</b></div>
+          <div><span>剩余时间</span>${cdHtml}</div>
+          <div><span>剩余局数</span><b>${rn.round != null ? rn.round + " 局" : "—"}</b></div>
+          <div><span>数据时间</span><b>${upd}</b></div>
+          <div class="round-note">数据来源：服务器名称里的实时字段（A2S 服务器名，由服端插件写入，随人数每 30 秒刷新）。倒计时与剩余局数均为服端自报（观测到换局时局数递减）；社区回合接口未收录这台服。</div>
         </div>`;
       } else {
         const RMAP = [

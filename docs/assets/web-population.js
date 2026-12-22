@@ -43,13 +43,18 @@ window.webPopulation = (() => {
       const at = row.checked_at ?? snapshot.generated_at;
       const snapshotOK = row.state === "ok" && valid(row.info) && fresh(at, now, 900);
       if (valid(live) && fresh(live.checked_at, now, 120) && (!snapshotOK || live.checked_at >= at)) {
+        // 上游还带回服名与地图；服名里可能带"|剩余MM:SS|回合N"之类的实时状态（见 round-name.js），
+        // 所以连同一个 nameAt 一起交给界面，用来给倒计时走秒。
+        const info = { ...row.info, players: live.players, max_players: live.max_players };
+        if (typeof live.name === "string" && live.name) info.name = live.name;
+        if (typeof live.map === "string" && live.map) info.map = live.map;
         return {
-          ...row, state: "ok", error: null,
-          info: { ...row.info, players: live.players, max_players: live.max_players },
+          ...row, state: "ok", error: null, info,
+          nameAt: live.checked_at,
           populationSource: "live", populationAt: live.checked_at,
         };
       }
-      if (snapshotOK) return { ...row, populationSource: "snapshot", populationAt: at };
+      if (snapshotOK) return { ...row, populationSource: "snapshot", populationAt: at, nameAt: at };
       return {
         ...row, state: "unknown", populationSource: "unknown", populationAt: null,
         info: row.info ? { ...row.info, players: null } : null,
