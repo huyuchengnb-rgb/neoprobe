@@ -1,0 +1,34 @@
+# Template only. Keep routes unbound until domain ownership, TLS and Access are confirmed.
+name = "rxsend-mods"
+main = "worker/index.ts"
+compatibility_date = "2026-12-17"
+workers_dev = false
+preview_urls = false
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+run_worker_first = true
+
+[vars]
+ADMIN_ORIGIN = "https://admin.rxsend.annorin.com"
+API_ORIGIN = "https://api.rxsend.annorin.com"
+SITE_ORIGIN = "https://s0yor1n.cv"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "rxsend-mods-db"
+database_id = "REPLACE_WITH_APPROVED_DATABASE_ID"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "FILES"
+bucket_name = "rxsend-mods-private"
+
+[[ratelimits]]
+name = "LIMIT"
+namespace_id = "REPLACE_WITH_DEDICATED_NUMERIC_NAMESPACE"
+simple = { limit = 180, period = 60 }
+
+[secrets]
+required = ["ACCESS_ISSUER","ACCESS_AUD","ADMIN_EMAILS"]

@@ -1,0 +1,30 @@
+{
+  "name": "rxsend-mods",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "astro": "7.5.3",
+    "jose": "6.3.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "miniflare": "5.20261217.1",
+    "playwright-core": "1.66.1",
+    "prettier": "3.10.3",
+    "typescript": "5.9.3",
+    "wrangler": "4.177.0"
+  },
+  "scripts": {
+    "build": "astro build",
+    "check": "wrangler types --strict-vars=false && tsc -p worker && tsc",
+    "migrate": "wrangler d1 migrations apply DB --local",
+    "dev": "npm run build && npm run migrate && wrangler dev --local",
+    "test": "npm run build && node --test tests/api.mjs",
+    "browser": "node --test tests/browser.mjs",
+    "preview": "npm run build && node tests/preview.mjs"
+  },
+  "overrides": {
+    "css-what": "8.1.0",
+    "domutils": "4.1.2"
+  }
+}

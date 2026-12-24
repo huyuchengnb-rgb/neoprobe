@@ -1,0 +1,6 @@
+.astro/
+.env*
+.dev.vars*
+worker-configuration.d.ts
+wrangler.production.*
+test-results/

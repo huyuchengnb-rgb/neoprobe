@@ -1,0 +1,50 @@
+---
+import '../style.css'
+---
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>RXSend · 作品管理</title></head>
+<body>
+<header><b>RX<span> //</span> SEND</b><span>作品管理</span><a href="/cdn-cgi/access/logout">退出登录</a></header>
+<main>
+<aside>
+ <div class="row"><h1>我的作品</h1><button class="go" id="create">＋ 新建</button></div>
+ <form id="filters">
+ <input id="search" type="search" placeholder="搜索作品" maxlength="100" aria-label="搜索作品"/>
+ <div class="pair"><select id="category" aria-label="筛选分类"><option value="">所有分类</option></select>
+ <select id="status" aria-label="发布状态"><option value="">所有状态</option><option value="draft">草稿</option><option value="published">已发布</option><option value="archived">已归档</option></select></div>
+ </form>
+ <nav id="items"></nav>
+ <div class="row"><button id="prev">上一页</button><small id="page"></small><button id="next">下一页</button></div>
+</aside>
+<section>
+ <div id="message" role="status">正在读取作品…</div>
+ <form id="editor">
+ <div class="row"><h2 id="heading">新建作品</h2><button class="go">保存草稿</button></div>
+ <div class="pair"><label>标题<input name="title" required maxlength="100"/></label><label>网址标识<input name="slug" placeholder="例如 shinano-tac" required maxlength="64" pattern="[a-z0-9]+(-[a-z0-9]+)*"/></label></div>
+ <div class="pair"><label>分类<input name="category" required maxlength="40"/></label><label>标签<input name="tags" placeholder="用逗号分隔" maxlength="240"/></label></div>
+ <label>简介<textarea name="summary" maxlength="320"></textarea></label>
+ <label>作品详情<textarea name="description" maxlength="5000"></textarea></label>
+ <div class="pair"><label>游戏<input name="game" value="Garry's Mod" maxlength="80"/></label><label>适用版本<input name="gameVersion" maxlength="100"/></label></div>
+ <label>兼容说明<textarea name="compatibility" maxlength="1500"></textarea></label>
+ <label>安装说明<textarea name="install" maxlength="3000"></textarea></label>
+ <label>注意事项<textarea name="notes" maxlength="2000"></textarea></label>
+ </form>
+ <div id="manage" hidden>
+ <h2>封面与版本</h2>
+ <img hidden id="cover" alt="当前草稿封面"/>
+ <label class="drop" id="drop">拖入作品包或图片，或点击选择文件<input id="files" type="file" multiple/></label>
+ <small id="hint"></small>
+ <p>刷新后，打开同一作品并重新选择原文件即可续传。上传完成后需手动发布。</p>
+ <progress id="overall" max="1" value="0" aria-label="总进度"></progress>
+ <div id="jobs"></div>
+ <h2>发布管理</h2>
+ <label>推荐版本<select id="versions"></select></label>
+ <div class="row"><button id="preview">预览草稿</button><button class="go" id="publish">发布所选版本</button><button id="unpublish">撤回作品</button><button id="archive">归档</button></div>
+ <h2>历史版本</h2><div id="history"></div>
+ </div>
+</section>
+</main>
+<dialog id="previewBox"><form method="dialog"><button>关闭预览</button></form><article id="snapshot"></article></dialog>
+<script>import '../admin'</script>
+</body></html>
