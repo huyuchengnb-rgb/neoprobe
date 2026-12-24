@@ -19,6 +19,7 @@ import '../style.css'
 </aside>
 <section>
  <div id="message" role="status">正在读取作品…</div>
+ <p id="storage-note" hidden>文件存储尚未启用。可编辑和预览草稿，暂时无法上传文件或发布作品。</p>
  <form id="editor">
  <div class="row"><h2 id="heading">新建作品</h2><button class="go">保存草稿</button></div>
  <div class="pair"><label>标题<input name="title" required maxlength="100"/></label><label>网址标识<input name="slug" placeholder="例如 shinano-tac" required maxlength="64" pattern="[a-z0-9]+(-[a-z0-9]+)*"/></label></div>
@@ -31,6 +32,7 @@ import '../style.css'
  <label>注意事项<textarea name="notes" maxlength="2000"></textarea></label>
  </form>
  <div id="manage" hidden>
+ <div id="file-tools" hidden>
  <h2>封面与版本</h2>
  <img hidden id="cover" alt="当前草稿封面"/>
  <label class="drop" id="drop">拖入作品包或图片，或点击选择文件<input id="files" type="file" multiple/></label>
@@ -38,6 +40,7 @@ import '../style.css'
  <p>刷新后，打开同一作品并重新选择原文件即可续传。上传完成后需手动发布。</p>
  <progress id="overall" max="1" value="0" aria-label="总进度"></progress>
  <div id="jobs"></div>
+ </div>
  <h2>发布管理</h2>
  <label>推荐版本<select id="versions"></select></label>
  <div class="row"><button id="preview">预览草稿</button><button class="go" id="publish">发布所选版本</button><button id="unpublish">撤回作品</button><button id="archive">归档</button></div>

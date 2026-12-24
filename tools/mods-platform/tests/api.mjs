@@ -259,3 +259,24 @@ test('cleanup, cover draft isolation, stable pagination and audit log', async ()
       name,
     );
 });
+
+test('Without a bucket, drafts work and file operations fail closed', async () => {
+  const instance = await runtime({ storage: false });
+  try {
+    const list = await json(instance.call('mods'));
+    assert.equal(list.storageReady, false);
+    const { id } = await json(
+      instance.call('mods', 'POST', { slug: 'draft-test', title: '资料', category: '测试' }),
+      201,
+    );
+    await json(instance.call('mods/' + id, 'PATCH', { title: '未公开' }));
+    for (const path of ['uploads', 'mods/' + id + '/publish', 'mods/' + id + '/versions'])
+      await json(instance.call(path, 'POST', {}), 503);
+    const visible = await json(instance.fetch(api + '/v1/public/mods'));
+    assert.equal(visible.total, 0);
+    assert.ok(!('storageReady' in visible));
+    await json(instance.call('mods/' + id + '/archive', 'POST', {}));
+  } finally {
+    await instance.close();
+  }
+});

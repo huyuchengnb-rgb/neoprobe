@@ -83,7 +83,7 @@ async function list(env: Env, url: URL, admin: boolean) {
     categories: cats.results.map((x) => x.category),
     page,
     limit,
-    ...(admin ? { config } : {}),
+    ...(admin ? { config, storageReady: Boolean(env.FILES) } : {}),
   });
 }
 async function detail(env: Env, id: string, admin: boolean, cover = false) {

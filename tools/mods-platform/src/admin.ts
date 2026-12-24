@@ -20,11 +20,19 @@ type Mod = {
   active: string;
   versions: Version[];
 };
-type List = { items: Mod[]; categories: string[]; total: number; limit: number; config: Config };
+type List = {
+  items: Mod[];
+  categories: string[];
+  total: number;
+  limit: number;
+  config: Config;
+  storageReady: boolean;
+};
 const names = { draft: '草稿', published: '已发布', archived: '已归档' };
 const form = el<HTMLFormElement>('editor'),
   versions = el<HTMLSelectElement>('versions'),
   cover = el<HTMLImageElement>('cover');
+let storageReady = false;
 let current: Mod | undefined,
   page = 1,
   requestId = 0,
@@ -45,6 +53,14 @@ async function list() {
   });
   const data = await request<List>('mods?' + params);
   if (serial !== requestId) return;
+  storageReady = data.storageReady;
+  el('storage-note').hidden = storageReady;
+  el('file-tools').hidden = !storageReady;
+  if (!storageReady && !current) notice('可新建作品并保存草稿。');
+  if (current) {
+    input('files').disabled = !storageReady || current.status === 'archived';
+    input('publish').disabled = !storageReady || !current.versions.length;
+  }
   uploads.configure(data.config);
   const category = el<HTMLSelectElement>('category');
   category.replaceChildren(new Option('所有分类', ''), ...data.categories.map((x) => new Option(x, x)));
@@ -84,7 +100,7 @@ function show(mod?: Mod, keep = false) {
     .querySelectorAll<HTMLButtonElement>('#items button')
     .forEach((b) => b.setAttribute('aria-current', String(b.dataset.id === mod?.id)));
   if (!mod) {
-    notice('保存草稿后可上传封面和版本。');
+    notice(storageReady ? '保存草稿后可上传封面和版本。' : '可新建作品并保存草稿。');
     return;
   }
   cover.hidden = !mod.cover;
@@ -93,10 +109,10 @@ function show(mod?: Mod, keep = false) {
     ...mod.versions.map((v) => new Option(v.version + ' · ' + names[v.status], v.id)),
   );
   if (mod.active) versions.value = mod.active;
-  input('publish').disabled = !mod.versions.length;
+  input('publish').disabled = !storageReady || !mod.versions.length;
   input('unpublish').disabled = mod.status !== 'published';
   input('archive').disabled = mod.status === 'archived';
-  input('files').disabled = mod.status === 'archived';
+  input('files').disabled = !storageReady || mod.status === 'archived';
   el('history').replaceChildren(
     ...mod.versions.map((v) => {
       const p = document.createElement('div');

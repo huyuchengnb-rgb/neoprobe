@@ -75,6 +75,12 @@ export default {
         const email = await identity(req, env);
         if (!['GET', 'HEAD'].includes(req.method)) check(site === env.ADMIN_ORIGIN, 403, '请求来源无效');
         if (url.pathname.startsWith('/v1/admin/')) {
+          // Allow metadata-only operation until the owner enables private object storage.
+          const needsFiles =
+            /^\/v1\/admin\/(uploads(?:\/|$)|mods\/[^/]+\/(?:publish|versions|cover)(?:\/|$))/.test(
+              url.pathname,
+            );
+          check(!needsFiles || env.FILES, 503, '文件存储尚未启用，暂时只能管理作品资料');
           if (req.method === 'POST' && url.pathname === '/v1/admin/uploads') ctx.waitUntil(cleanup(env));
           result = await admin(req, url, env, email);
         } else {

@@ -5,7 +5,7 @@ import { generateKeyPair, SignJWT, exportJWK } from 'jose';
 export const admin = 'https://admin.test',
   api = 'https://api.test',
   site = 'https://s0yor1n.cv';
-export async function runtime() {
+export async function runtime({ storage = true } = {}) {
   const issuer = 'https://test.cloudflareaccess.com',
     email = 'first@example.test';
   const pair = await generateKeyPair('RS256');
@@ -48,7 +48,7 @@ export async function runtime() {
         ADMIN_EMAILS: email + ',second@example.test',
       },
       d1Databases: ['DB'],
-      r2Buckets: ['FILES'],
+      r2Buckets: storage ? ['FILES'] : [],
       ratelimits: { LIMIT: { namespace_id: '624801', simple: { limit: 180, period: 60 } } },
       assets: {
         directory: 'dist',
