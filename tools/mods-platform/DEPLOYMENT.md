@@ -42,5 +42,5 @@ npx wrangler deploy --config $config --no-autoconfig
 ## 限额与回滚
 
 - [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases) 单个附件须小于 2 GiB。多片上传需消耗额外的 [GitHub API 请求](https://docs.github.com/en/rest/releases/assets)。账号共享 [Workers 限制](https://developers.cloudflare.com/workers/platform/limits/) 与 [D1 额度](https://developers.cloudflare.com/d1/platform/pricing/)。上传合并、批量恢复历史版本和频繁读取封面需关注 CPU、请求大小、子请求数和 API 限流。接近上限的包需另行实测，不能保证所有网络都能传完。
-- 单个包有问题时先撤回作品，确认旧链接和公开列表均已失效，核对 GitHub 是否仍有公开版本。切换推荐版本不会隐藏历史版本。对外发布过的内容无法保证从所有副本中撤回。
+- 单个包有问题时先撤回作品，确认站内下载入口失效、作品从公开列表消失，并核对 GitHub 发行版已转回草稿。旧直链可能命中缓存，须用新请求复查。切换推荐版本不会隐藏历史版本。对外发布过的内容无法保证从所有副本中撤回。
 - Worker 故障可按 [版本回滚](https://developers.cloudflare.com/workers/versions-and-deployments/rollbacks/) 切回兼容版本，先核对密钥和数据库结构。旧的资料版 Worker 不支持 GitHub 下载，已有公开作品时须先处理发行状态。D1 迁移是增量式，回退代码不要删表。D1 备份无法恢复 GitHub 附件，需单独保留原件和摘要。数据恢复前在隔离副本核对引用，另行确认后操作。
