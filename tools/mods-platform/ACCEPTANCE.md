@@ -1,33 +1,20 @@
-# 本地验收记录 · 2026-12-24
+# GitHub Releases 作品库验收记录
 
-[任务书](https://github.com/huyuchengnb-rgb/neoprobe/blob/docs/rxsend-resource-platform-a/planning/rxsend-resource-platform-codex-taskbook.md) 与 [方案 A 规格](https://github.com/huyuchengnb-rgb/neoprobe/blob/docs/rxsend-resource-platform-a/planning/rxsend-resource-platform-spec.md) 位于文档分支。按权威规格将生产发布留待明确授权。
+2026-12-24，基线 644e5c6。变更仅在 tools/mods-platform。旧版玩家页面已支持下载预检和浏览器导航，直接沿用。未修改原站源码、人数服务、Pages 构建脚本、工作流、桌面端和 DNS。未开通 R2 或付费服务。
 
-## 基线与变更范围
+## 实测范围
 
-- 本地目录 D:/workbuddy/neoprobe。初始 main 和远端 main 同为 337cbe8，工作区干净，无同名分支。从 main 创建 feature/rxsend-personal-r2-library。
-- 阅读 README、两个 HTML 入口、原测试、Pages 工作流、构建脚本、人数 Worker 和 Wrangler 配置。tools/build_pages.py 复制 docs 静态文件到 _site，再插入预览和 data/state.json。
-- 原 #rx 仍由 switchView 首次调用 rxLoadSettings 和 rxLoadDir。rx-search、rx-crumbs、rx-tbody、rx-more、rx-readme、rx-native、rx-embed、rx-frame 和公告保留。rxPost、rxGlobalSearch、rxResolveFileUrl、rxRender、路径签名、原站视图和新窗口兜底均保留。
-- 与 main 对比，RX_ORIGIN 至原站视图事件处理末尾的 15,196 个字符完全相同。原 RX 相关 ID 顺序与内容一致，静态页面无重复 ID。仅改 docs/index.html，新增 tools/mods-platform/，详见 [模块说明](README.md) 和 [生产模板](production.toml.example)。桌面资源、原人数 Worker 和配置、工作流、构建与旧测试无改动。
-
-## 实测结果
-
-| 项目 | 结果 |
+| 场景 | 结果 |
 | --- | --- |
-| Python 基线与回归 | unittest discover -s tests -v，改前改后均 137 项通过。系统 python 别名指向商店，改用已安装的 Python 3.13，仅临时调整进程 PATH |
-| Node 基线与回归 | 指定的 test_web_latency.cjs 与 test_round_events.cjs 改前改后均 9 项通过。扩展至现有全部 cjs 和 mjs 共 39 项通过，含上述 9 项 |
-| Pages | python tools/build_pages.py --out _site 成功，最终一次快照 17/17 可达。Chrome 从本地 HTTP 服务读取构建产物 |
-| Wrangler 4.177.0 | 本地 D1 首次迁移成功。独立启动后健康检查和作品列表均 200。未配置真实 secrets，管理主页按设计 401 |
-| 管理端与 Worker | Astro 静态构建、Wrangler 生成类型、两套 TypeScript 检查通过。npm audit 最终报告 0 个已知漏洞，锁定 css-what 和 domutils 的修复版本，升级 Astro 时应重新评估 |
-| Miniflare 集成 | 6 组通过，包含不绑定 R2 时的草稿操作和上传、发布拦截，使用本地 workerd、D1、R2、Static Assets 以及临时签名的测试 JWT 和模拟 JWKS |
-| Chrome | 1 条端到端流程通过，覆盖创建、上传中断、刷新补传、拖入封面、草稿预览、发布、浏览、搜索、分类、排序、下载、离线隔离、导航和主题。管理页测试到 375 px，玩家页测试 320、375、768 px 和桌面 |
-| 静态检查 | git diff --check 通过，未创建第二套公开站点，管理产物不在 docs 或 _site 下 |
+| 原项目 | Python 137 项和 Node 39 项通过 |
+| 新后台 | TypeScript、Astro 构建、接口 7 组和 Chrome 流程通过。本地 Miniflare 使用测试 JWT、临时 D1 和模拟 GitHub。含分片中断、刷新恢复、封面隔离、版本切换、32 MiB 四片传输、GitHub 失败重试、缺少授权和非管理员拦截 |
+| 独立 GitHub 仓库 | 本地 Worker 通过 GitHub CLI 测试适配器连接真实仓库。8,389,673 字节 ZIP 分两片，合并后发布、逐字节下载、206 续传、转回草稿和原地址 404 均通过。该轮临时发行版与标签已清理 |
+| 生产 Worker | rxsend-mods 版本 5a76071f-9baa-48a4-836c-22c7a0b8daef 接收 100% 流量。D1 已应用 0001 至 0003。健康检查与公开列表 200，未授权来源 403，公开域名不提供管理功能，管理页、静态文件、管理读写等 14 个匿名请求均被 Access 拦截 |
+| 生产玩家下载 | 使用 GitHub CLI 和独立 D1 验收记录准备仅含文本的 8,480 字节 ZIP。草稿下载 404，临时发布后 HEAD 200 且长度正确，GET 302 至指定仓库，有效区间 206、越界 416。Chrome 在正式 RX 页面点击下载，文件名和每个字节均一致，计数为 1。归档后站内下载 404，保留一条归档记录及对应的 GitHub 草稿，公开作品为 0 |
+| 生产 OpenList | 默认进入原目录，首屏 36 项，子目录、面包屑、搜索、iframe、两栏状态、375 像素深色布局、导航与双向网络故障隔离通过。人数接口 200 |
 
-接口覆盖错误签名、过期、issuer、audience、邮箱、未登录、跨管理员、来源限制、请求大小、类型、文件头、取消、会话过期、分片补传、版本编辑与锁定、封面草稿隔离、分页、审计、发布与撤回、归档、历史版本以及下载计数。32 MiB 测试对象拆成四片，按流消费并核对长度。单区间、后缀区间和无效范围均测试。另用 8 MiB + 1 KiB 的浏览器测试文件在第二片注入失败，刷新后记录片号 1、2、2，最终下载与原文件逐字节一致。
+## 待完成
 
-OpenList 浏览器回归使用固定响应以便稳定模拟分页和断网。测试目录进入、面包屑、当前过滤、全站搜索、公告、目录说明、加载更多、复制地址、下载目标、iframe、两栏反复切换、各自的 / 快捷键和双向故障隔离。另行只读抽查真实 settings、根目录、子目录、搜索和文件解析。搜索返回路径含 /root/RX，直接传入原始路径时业务码 500，按现有 rxNormParent 清理后返回 200 及下载地址。未下载真实 OpenList 文件。首次浏览器测试在主题动画中途改窗口触发 Chrome 过渡中断，等待现有动画结束后通过。
+部署时 Worker 未配置 `RELEASES_TOKEN`。生产下载测试独立准备了数据，没有经过生产后台上传和发布。管理员仍可管理草稿，文件操作保持关闭。上版的管理员登录测试不计入本次端到端验收。按 [部署清单](DEPLOYMENT.md) 配置密钥后，再从管理端登录、上传、发布、从匿名窗口下载比对，并撤回检查站内和 GitHub 两条链接。
 
-## 本地阶段的验收边界
-
-- 本机合成包用于传输测试，未解压或安装。浏览器预览验证的是界面流程，未在真机、真实 Access 账户、生产 R2 或真实大文件网络环境验收。原导航有切换回归，未实际进服、挤服或验证第三方 iframe 内全部交互。
-- 上述记录针对最初的本地阶段。后续获准上线的范围和限制见 [发布说明](DEPLOYMENT.md)。
-- 本地日志和截图位于仓库 build/mods-check/，该目录不纳入 Git。
+当前未实测接近 2 GiB 的大包、长时间跨网络恢复和大量历史版本跨平台同步。GitHub 与 D1 不能一起提交事务，跨平台异常需重试并检查仓库。下载统计记录站内开始请求，不代表所有客户端下载成功。

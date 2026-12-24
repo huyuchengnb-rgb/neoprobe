@@ -19,7 +19,7 @@ import '../style.css'
 </aside>
 <section>
  <div id="message" role="status">正在读取作品…</div>
- <p id="storage-note" hidden>文件存储尚未启用。可编辑和预览草稿，暂时无法上传文件或发布作品。</p>
+ <p id="storage-note" hidden>GitHub 发行仓库尚未授权。可编辑和预览草稿，暂时无法上传文件或发布作品。</p>
  <form id="editor">
  <div class="row"><h2 id="heading">新建作品</h2><button class="go">保存草稿</button></div>
  <div class="pair"><label>标题<input name="title" required maxlength="100"/></label><label>网址标识<input name="slug" placeholder="例如 shinano-tac" required maxlength="64" pattern="[a-z0-9]+(-[a-z0-9]+)*"/></label></div>
@@ -33,11 +33,11 @@ import '../style.css'
  </form>
  <div id="manage" hidden>
  <div id="file-tools" hidden>
- <h2>封面与版本</h2>
+ <h2>封面与版本 · GitHub Releases</h2>
  <img hidden id="cover" alt="当前草稿封面"/>
  <label class="drop" id="drop">拖入作品包或图片，或点击选择文件<input id="files" type="file" multiple/></label>
  <small id="hint"></small>
- <p>刷新后，打开同一作品并重新选择原文件即可续传。上传完成后需手动发布。</p>
+ <p>刷新后，重新选择原文件可续传。文件先存入 GitHub 草稿。发布时作品包将公开，封面由本站按发布状态展示。</p>
  <progress id="overall" max="1" value="0" aria-label="总进度"></progress>
  <div id="jobs"></div>
  </div>

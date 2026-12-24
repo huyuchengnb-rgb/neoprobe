@@ -1,9 +1,18 @@
-# Template only. Keep routes unbound until domain ownership, TLS and Access are confirmed.
+# Existing production hosts. Verify both custom domains and Access before deploying.
 name = "rxsend-mods"
 main = "worker/index.ts"
 compatibility_date = "2026-12-17"
 workers_dev = false
 preview_urls = false
+keep_vars = true
+
+[[routes]]
+pattern = "mods-api.s0yor1n.cv"
+custom_domain = true
+
+[[routes]]
+pattern = "mods-admin.s0yor1n.cv"
+custom_domain = true
 
 [assets]
 directory = "./dist"
@@ -21,14 +30,11 @@ database_name = "rxsend-mods-db"
 database_id = "REPLACE_WITH_APPROVED_DATABASE_ID"
 migrations_dir = "migrations"
 
-[[r2_buckets]]
-binding = "FILES"
-bucket_name = "rxsend-mods-private"
-
 [[ratelimits]]
 name = "LIMIT"
 namespace_id = "REPLACE_WITH_DEDICATED_NUMERIC_NAMESPACE"
 simple = { limit = 180, period = 60 }
 
 [secrets]
+# RELEASES_TOKEN is also needed for file operations. Keep metadata available during rotation.
 required = ["ACCESS_ISSUER","ACCESS_AUD","ADMIN_EMAILS"]

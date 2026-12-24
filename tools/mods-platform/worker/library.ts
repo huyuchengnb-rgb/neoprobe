@@ -1,5 +1,6 @@
 import { audit, body, check, field, found, metadata, sql } from './common';
 import { config, uploads } from './uploads';
+import { coverResponse, synchronize } from './github';
 import { download } from './download';
 
 type Mod = {
@@ -83,7 +84,7 @@ async function list(env: Env, url: URL, admin: boolean) {
     categories: cats.results.map((x) => x.category),
     page,
     limit,
-    ...(admin ? { config, storageReady: Boolean(env.FILES) } : {}),
+    ...(admin ? { config, storageReady: Boolean(env.RELEASES_TOKEN) } : {}),
   });
 }
 async function detail(env: Env, id: string, admin: boolean, cover = false) {
@@ -97,13 +98,7 @@ async function detail(env: Env, id: string, admin: boolean, cover = false) {
     ).first<Mod>(),
   );
   if (cover) {
-    const obj = found(await env.FILES.get(found(row.cover_key)));
-    return new Response(obj.body, {
-      headers: {
-        'Content-Type': obj.httpMetadata?.contentType ?? 'application/octet-stream',
-        'Content-Length': String(obj.size),
-      },
-    });
+    return coverResponse(env, found(row.cover_key));
   }
   const versions = await sql(
     env,
@@ -111,7 +106,19 @@ async function detail(env: Env, id: string, admin: boolean, cover = false) {
     row.active_version_id,
     row.id,
   ).all();
-  return Response.json({ ...present(row, admin), versions: versions.results });
+  const pending =
+    admin &&
+    row.status !== 'published' &&
+    !!(await sql(
+      env,
+      'SELECT 1 FROM upload_sessions WHERE mod_id=? AND may_be_public=1 LIMIT 1',
+      row.id,
+    ).first());
+  return Response.json({
+    ...present(row, admin),
+    versions: versions.results,
+    ...(admin ? { pending } : {}),
+  });
 }
 export async function publicApi(req: Request, url: URL, env: Env) {
   if (url.pathname === '/v1/health') return Response.json({ ok: true });
@@ -246,35 +253,39 @@ export async function admin(req: Request, url: URL, env: Env, email: string) {
   } else if (method === 'POST' && action === 'publish') {
     const version = field(input.versionId, 36, true);
     found(await sql(env, 'SELECT id FROM mod_versions WHERE id=? AND mod_id=?', version, id).first());
-    await env.DB.batch<Record<string, unknown>>([
-      sql(
-        env,
-        "UPDATE mod_versions SET status='published',published_at=coalesce(published_at,?) WHERE id=?",
-        now,
-        version,
-      ),
-      sql(
-        env,
-        `UPDATE mods SET status='published',active_version_id=?,live_metadata=metadata,live_cover_key=cover_key,published_at=?,updated_at=? WHERE id=?`,
-        version,
-        now,
-        now,
-        id,
-      ),
-      record('publish', id),
-      record('version.activate', version),
-    ]);
+    await synchronize(env, id, version, () =>
+      env.DB.batch([
+        sql(
+          env,
+          "UPDATE mod_versions SET status='published',published_at=coalesce(published_at,?) WHERE id=?",
+          now,
+          version,
+        ),
+        sql(
+          env,
+          `UPDATE mods SET status='published',active_version_id=?,live_metadata=metadata,live_cover_key=cover_key,published_at=?,updated_at=? WHERE id=?`,
+          version,
+          now,
+          now,
+          id,
+        ),
+        record('publish', id),
+        record('version.activate', version),
+      ]),
+    );
   } else if (method === 'POST' && (action === 'archive' || action === 'unpublish')) {
-    await env.DB.batch<Record<string, unknown>>([
-      sql(
-        env,
-        'UPDATE mods SET status=?,updated_at=? WHERE id=?',
-        action === 'archive' ? 'archived' : 'draft',
-        now,
-        id,
-      ),
-      record(action),
-    ]);
+    await synchronize(env, id, null, () =>
+      env.DB.batch([
+        sql(
+          env,
+          'UPDATE mods SET status=?,updated_at=? WHERE id=?',
+          action === 'archive' ? 'archived' : 'draft',
+          now,
+          id,
+        ),
+        record(action),
+      ]),
+    );
   } else check(false, 405, '不支持此操作');
   return Response.json({ id });
 }

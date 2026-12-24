@@ -21,14 +21,10 @@ database_name = "rxsend-mods-db-local"
 database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations"
 
-[[r2_buckets]]
-binding = "FILES"
-bucket_name = "rxsend-mods-private-local"
-
 [[ratelimits]]
 name = "LIMIT"
 namespace_id = "624801"
 simple = { limit = 180, period = 60 }
 
 [secrets]
-required = ["ACCESS_ISSUER","ACCESS_AUD","ADMIN_EMAILS"]
+required = ["ACCESS_ISSUER","ACCESS_AUD","ADMIN_EMAILS","RELEASES_TOKEN"]

@@ -14,7 +14,14 @@ async function json(p, status = 200) {
   assert.equal(res.status, status, data.slice(0, 250));
   return JSON.parse(data);
 }
-const pub = (suffix = '', options) => r.fetch(api + '/v1/public/mods' + suffix, options);
+const direct = (suffix = '', options) =>
+  r.fetch(api + '/v1/public/mods' + suffix, { ...options, redirect: 'manual' });
+const pub = async (suffix = '', options) => {
+  const response = await direct(suffix, options);
+  return response.status === 302
+    ? r.github.download(response.headers.get('Location'), options?.headers?.Range)
+    : response;
+};
 const post = (path, data = {}, status = 200) => json(r.call(path, 'POST', data), status);
 const make = async (slug) =>
   (await post('mods', { slug, title: '信浓 ' + slug, category: '外观', tags: '九尾狐' }, 201)).id;
@@ -144,7 +151,15 @@ test('multipart retry, publication snapshots, private drafts, streaming range an
   const head = await pub(dl, { method: 'HEAD' });
   assert.equal(+head.headers.get('content-length'), data.length);
   const get = await pub(dl);
-  assert.match(get.headers.get('content-disposition'), /UTF-8''%/);
+  assert.match(get.headers.get('content-disposition'), /attachment/);
+  const location = (await direct(dl, { method: 'GET', headers: { Range: 'bytes=1-' } })).headers.get(
+    'location',
+  );
+  assert.match(
+    location,
+    /^https:\/\/github\.com\/huyuchengnb-rgb\/rxsend-mods-assets\/releases\/download\/rx-/,
+  );
+  assert.ok(![...r.github.releases.values()].some((release) => release.tag_name.endsWith('-parts')));
   assert.deepEqual(Buffer.from(await get.arrayBuffer()), data);
   for (const [range, start] of [
     ['bytes=8388605-', chunk - 3],
@@ -177,6 +192,7 @@ test('multipart retry, publication snapshots, private drafts, streaming range an
   await post(path + '/publish', { versionId: v1 });
   assert.equal((await json(pub('/demo'))).versions[0].version, '1.0');
   await post(path + '/unpublish');
+  assert.equal(r.github.download(location).status, 404);
   await json(pub(dl), 404);
   await post(path + '/archive');
   await json(pub('/demo'), 404);
@@ -260,7 +276,36 @@ test('cleanup, cover draft isolation, stable pagination and audit log', async ()
     );
 });
 
-test('Without a bucket, drafts work and file operations fail closed', async () => {
+test('GitHub failures allow retry without exposing drafts or re-opening withdrawn downloads', async () => {
+  const id = await make('retry'),
+    path = 'mods/' + id,
+    s = await start(id, zip.length);
+  r.github.faults.upload = 1;
+  await put(s.id, 1, zip, 502);
+  assert.deepEqual((await json(r.call('uploads/' + s.id))).done, []);
+  await put(s.id, 1, zip);
+  await post('uploads/' + s.id + '/complete');
+  const v = await post(path + '/versions', { version: '1', uploadId: s.id }, 201);
+  r.github.faults.patch = 1;
+  await post(path + '/publish', { versionId: v.id }, 502);
+  await json(pub('/retry'), 404);
+  await post(path + '/publish', { versionId: v.id });
+  const dl = '/retry/versions/1/download';
+  const location = (await direct(dl)).headers.get('Location');
+  assert.equal(r.github.download(location).status, 200);
+  r.github.faults.patch = 1;
+  await post(path + '/archive', {}, 502);
+  await json(pub(dl), 404);
+  assert.equal((await json(r.call(path))).pending, true);
+  await post(path + '/archive');
+  assert.equal(r.github.download(location).status, 404);
+  assert.equal((await json(r.call(path))).pending, false);
+  await post(path + '/publish', { versionId: v.id });
+  assert.equal((await direct(dl)).status, 302);
+  await post(path + '/unpublish');
+});
+
+test('Without a repository token, drafts work and file operations fail closed', async () => {
   const instance = await runtime({ storage: false });
   try {
     const list = await json(instance.call('mods'));

@@ -5,7 +5,7 @@ import { extname, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runtime, admin, site, api } from './runtime.mjs';
 
-// Test harness only. A fresh, isolated database, bucket and signing key per run.
+// Test harness only. A fresh, isolated database, in-memory repository and signing key per run.
 export const localAdmin = 'http://127.0.0.1:8788',
   localApi = 'http://127.0.0.1:8787',
   localSite = 'http://127.0.0.1:8800';
@@ -66,11 +66,14 @@ export async function preview() {
             );
           const chunks = [];
           for await (const c of req) chunks.push(c);
-          const response = await r.fetch((priv ? admin : api) + url.pathname + url.search, {
+          let response = await r.fetch((priv ? admin : api) + url.pathname + url.search, {
             method: req.method,
+            redirect: 'manual',
             headers,
             body: chunks.length ? Buffer.concat(chunks) : undefined,
           });
+          if (response.status === 302 && !priv)
+            response = r.github.download(response.headers.get('location'), req.headers.range);
           const out = Object.fromEntries(response.headers);
           if (out['access-control-allow-origin'] === site)
             out['access-control-allow-origin'] = localSite;

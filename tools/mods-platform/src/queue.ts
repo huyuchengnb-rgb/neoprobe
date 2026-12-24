@@ -177,6 +177,7 @@ export function queue(current: () => string | undefined, refresh: (id: string) =
       }
       if (signal.aborted) return;
       cancel.disabled = true;
+      if (s.state === 'open') status.textContent = '正在合并分片并核验 GitHub 附件…';
       if (s.state === 'open')
         Object.assign(s, await request('uploads/' + s.id + '/complete', 'POST', {}));
       let text = '封面已保存';
@@ -251,7 +252,7 @@ export function queue(current: () => string | undefined, refresh: (id: string) =
         .map((k) => '.' + k)
         .join(',');
       el('hint').textContent =
-        `作品包 ≤ ${size(c.maxSize)}　封面 ≤ ${size(c.maxCover)}　·　${files.accept}`;
+        `作品包 < ${size(c.maxSize)}　封面 ≤ ${size(c.maxCover)}　·　${files.accept}`;
     },
   };
 }

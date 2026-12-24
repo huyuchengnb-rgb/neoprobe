@@ -1,4 +1,5 @@
 import { Miniflare, Response, convertV4MiniflareOptions } from 'miniflare';
+import { mockGitHub } from './github.mjs';
 import { readFileSync } from 'node:fs';
 import { build } from 'esbuild';
 import { generateKeyPair, SignJWT, exportJWK } from 'jose';
@@ -33,6 +34,7 @@ export async function runtime({ storage = true } = {}) {
     platform: 'browser',
     target: 'es2022',
   });
+  const github = mockGitHub();
   const mf = new Miniflare(
     convertV4MiniflareOptions({
       name: 'mods',
@@ -40,6 +42,7 @@ export async function runtime({ storage = true } = {}) {
       script: outputFiles[0].text,
       compatibilityDate: '2026-12-17',
       bindings: {
+        ...(storage ? { RELEASES_TOKEN: 'test-only' } : {}),
         ADMIN_ORIGIN: admin,
         API_ORIGIN: api,
         SITE_ORIGIN: site,
@@ -48,7 +51,7 @@ export async function runtime({ storage = true } = {}) {
         ADMIN_EMAILS: email + ',second@example.test',
       },
       d1Databases: ['DB'],
-      r2Buckets: storage ? ['FILES'] : [],
+
       ratelimits: { LIMIT: { namespace_id: '624801', simple: { limit: 180, period: 60 } } },
       assets: {
         directory: 'dist',
@@ -59,12 +62,14 @@ export async function runtime({ storage = true } = {}) {
       outboundService: (request) =>
         request.url === issuer + '/cdn-cgi/access/certs'
           ? Response.json({ keys: [jwk] })
-          : new Response(null, { status: 403 }),
+          : github.outbound(request),
     }),
   );
   try {
     const db = await mf.getD1Database('DB');
-    const statements = readFileSync('migrations/0001_library.sql', 'utf8')
+    const statements = ['0001_library', '0002_releases', '0003_visibility']
+      .map((name) => readFileSync('migrations/' + name + '.sql', 'utf8'))
+      .join('\n')
       .replace(/^--.*$/gm, '')
       .split(';')
       .filter((s) => s.trim());
@@ -83,7 +88,7 @@ export async function runtime({ storage = true } = {}) {
         body: raw ? data : JSON.stringify(data),
       });
     }
-    return { mf, db, token, jwt, fetch, call, close: () => mf.dispose() };
+    return { mf, db, token, jwt, fetch, call, github, close: () => mf.dispose() };
   } catch (e) {
     await mf.dispose();
     throw e;

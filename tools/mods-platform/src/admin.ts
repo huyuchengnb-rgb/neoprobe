@@ -18,6 +18,7 @@ type Mod = {
   cover: boolean;
   status: Status;
   active: string;
+  pending: boolean;
   versions: Version[];
 };
 type List = {
@@ -110,8 +111,11 @@ function show(mod?: Mod, keep = false) {
   );
   if (mod.active) versions.value = mod.active;
   input('publish').disabled = !storageReady || !mod.versions.length;
-  input('unpublish').disabled = mod.status !== 'published';
-  input('archive').disabled = mod.status === 'archived';
+  input('unpublish').disabled =
+    mod.status !== 'published' && (!mod.pending || mod.status === 'archived');
+  input('archive').disabled = mod.status === 'archived' && !mod.pending;
+  el('archive').textContent = mod.pending && mod.status === 'archived' ? '重试归档并撤回' : '归档';
+  el('unpublish').textContent = mod.pending && mod.status === 'draft' ? '重试撤回' : '撤回作品';
   input('files').disabled = !storageReady || mod.status === 'archived';
   el('history').replaceChildren(
     ...mod.versions.map((v) => {
@@ -146,7 +150,8 @@ function show(mod?: Mod, keep = false) {
       return p;
     }),
   );
-  notice(mod.status === 'published' ? '新改动需再次发布才会公开。' : '此作品暂未公开。');
+  if (mod.pending) notice('GitHub 可能仍有公开附件，请重试撤回或归档。', true);
+  else notice(mod.status === 'published' ? '新改动需再次发布才会公开。' : '此作品暂未公开。');
   if (!keep && innerWidth <= 760) el('heading').scrollIntoView();
 }
 async function load(id: string, keep = false) {
@@ -202,13 +207,22 @@ for (const [action, label] of Object.entries({
 })) {
   el(action).onclick = run(async () => {
     if (!current || !confirm(`确认${label}？`)) return;
-    const path = 'mods/' + current.id;
+    const id = current.id,
+      versionId = versions.value,
+      path = 'mods/' + id;
     if (action === 'publish') {
       if (!form.reportValidity()) return;
       await request(path, 'PATCH', Object.fromEntries(new FormData(form)));
     }
-    await request(path + '/' + action, 'POST', { versionId: versions.value });
-    await load(current.id);
+    try {
+      await request(path + '/' + action, 'POST', { versionId });
+    } catch (e) {
+      if (current?.id === id) await load(id, true).catch(() => {});
+      await list().catch(() => {});
+      throw e;
+    }
+    if (current?.id !== id) return;
+    await load(id);
     await list();
     notice('操作成功 · ' + names[current.status]);
   });
