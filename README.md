@@ -6,7 +6,7 @@
 
 **Garry's Mod / Source 服务器监控与自动挤服**
 
-[**打开网页版**](https://s0yor1n.cv/)　·　[**下载 Windows 桌面版 v1.18.0**](https://github.com/huyuchengnb-rgb/neoprobe/releases/latest)　·　[GOC 奇术终端](https://s0yor1n.cv/#goc)　·　[O4 小游戏练习](https://s0yor1n.cv/#o4)　·　[RX 美化资源站](https://s0yor1n.cv/#rx)　·　[RX Wiki](https://s0yor1n.cv/#wiki)　·　[MIO 服规](https://s0yor1n.cv/#rules)
+[**打开网页版**](https://s0yor1n.cv/)　·　[**下载 Windows 桌面版 v1.19.0**](https://github.com/huyuchengnb-rgb/neoprobe/releases/latest)　·　[GOC 奇术终端](https://s0yor1n.cv/#goc)　·　[O4 小游戏练习](https://s0yor1n.cv/#o4)　·　[RX 美化资源站](https://s0yor1n.cv/#rx)　·　[RX Wiki](https://s0yor1n.cv/#wiki)　·　[MIO 服规](https://s0yor1n.cv/#rules)
 
 </div>
 
@@ -63,7 +63,7 @@
 
 ### 1. Windows 桌面软件版（推荐日常使用）
 
-1. 前往 [GitHub Releases](https://github.com/huyuchengnb-rgb/neoprobe/releases/latest) 下载并解压 **Windows 完整包**（下载页显示为 `rxsend-1.18.0-win64.zip`，解压后即 `rxsend整合器` 全套）。
+1. 前往 [GitHub Releases](https://github.com/huyuchengnb-rgb/neoprobe/releases/latest) 下载并解压 **Windows 完整包**（下载页显示为 `rxsend-1.19.0-win64.zip`，解压后即 `rxsend整合器` 全套）。
 2. 双击 `rxsend整合器.exe`。也可以只下载单文件版（下载页显示为 `rxsend.exe`），两个文件的内容相同。
 3. 关闭窗口即完全退出，后台不驻留进程；重复双击会自动激活已打开的窗口。
 
@@ -122,7 +122,7 @@ python tools/release.py
 - 根据 MIO 服 [0.7.9.7 更新公告](https://www.kdocs.cn/l/cdFj0kIcjmUO)，自 2027 年 1 月 1 日起，禁用瞄具、人事主管和脚步声美化包，一经发现视为作弊。允许瞄具换色，但不得通过瞄具获得优势。完整规定以在线服规为准。
 - 若管理组换用了全新分享链接，维护者可更新 [服规文档配置](docs/assets/mio-source.json) 的分享 ID。两端进入服规、恢复联网、手动重载和阅读期间每 5 分钟都会检查配置。配置只支持金山文档分享 ID，不承载正文。
 - **RX Wiki**在顶栏直接打开 [MIO 服档案库](https://mio.jamvtblive.cn/)，可跳转到开局阵营、5K、事件、物品和站点导航。切回服务器列表再打开 Wiki 会保留当前页面。两个在线页面均在首次打开时加载，无法嵌入时可点击「打开原站」。
-- **RX 美化资源站**：顶栏一键切换，直连 `rx.l1ght.xyz` OpenList 接口，支持目录树浏览、当前目录过滤、全站搜索、目录说明查看、一键下载、复制直链与原站视图切换。
+- **RX 美化资源站**：顶栏一键切换，默认「本站资源」列出已发布作品、封面、详情和下载（桌面版经本机服务转发公开作品库 API），「社区美化包目录」直连 `rx.l1ght.xyz` OpenList 接口，支持目录树浏览、当前目录过滤、全站搜索、目录说明查看、一键下载、复制直链与原站视图切换。
 - **游戏状态与身份标签**：顶栏实时显示本机 GMod 路径与运行状态（找不到时可手动指定）；右上角显示 `VIP` / `普通用户` 身份标签与剩余天数。
 - **自动刷新、排序与过滤**：支持 5/10/15/30/60 秒刷新档位或手动暂停；支持按表头（名称/地图/人数/延迟/模式）排序与关键词实时过滤。
 - **本地数据持久化**：保存在 `%LOCALAPPDATA%\NeoProbe\` 下（删除该目录即可恢复初始设置）：
@@ -342,22 +342,22 @@ python tools/scan_ports.py --ports 27000-27900,31000-32000 --timeout 1.6 202.189
 
 ---
 
-## 导出与打包分发（`v1.18.0`）
+## 导出与打包分发（`v1.19.0`）
 
 ```bash
 python tools/release.py            # 一键产出全套成品：exe + pyz + 使用说明 + zip
 python tools/release.py --pyz-only # 未安装 PyInstaller 的环境下仅生成 .pyz
 ```
 
-构建产物保存在 `dist/` 目录，文件名一律用中文 `rxsend整合器`。GitHub 会在上传时去掉 Release 资产名里的中文（平台限制），所以下载页显示成 `rxsend.exe`、`rxsend.pyz`、`rxsend-1.18.0-win64.zip`；它们和 `rxsend整合器.exe`、`rxsend整合器.pyz`、`rxsend整合器-1.18.0-win64.zip` 是同一份文件，下载后重命名即可，压缩包内始终是中文名。
+构建产物保存在 `dist/` 目录，文件名一律用中文 `rxsend整合器`。GitHub 会在上传时去掉 Release 资产名里的中文（平台限制），所以下载页显示成 `rxsend.exe`、`rxsend.pyz`、`rxsend-1.19.0-win64.zip`；它们和 `rxsend整合器.exe`、`rxsend整合器.pyz`、`rxsend整合器-1.19.0-win64.zip` 是同一份文件，下载后重命名即可，压缩包内始终是中文名。
 
-| 产物文件 | `v1.18.0` 体积 | 说明 |
+| 产物文件 | `v1.19.0` 体积 | 说明 |
 | --- | --- | --- |
 | `rxsend整合器.exe` | **16.2 MiB** | Windows 64 位免安装单文件桌面程序，**无需安装 Python**，双击直接打开原生 WebView2 窗口 |
-| `rxsend整合器-1.18.0-win64.zip` | **19.1 MiB** | 完整发行压缩包：含 `rxsend整合器.exe`、`使用说明.txt`、备用 `rxsend整合器.pyz` 及技术说明 |
+| `rxsend整合器-1.19.0-win64.zip` | **19.1 MiB** | 完整发行压缩包：含 `rxsend整合器.exe`、`使用说明.txt`、备用 `rxsend整合器.pyz` 及技术说明 |
 | `rxsend整合器.pyz` | **3.1 MiB** | 纯 Python 标准库跨平台单文件归档（需本机已安装 Python 3.10+） |
 
-- **体积构成说明**：`v1.18.0` 将原生 WebView2 桌面壳、**GOC 四关训练（含离线背景音乐 `goc-yuai.mp3`）** 与在线工具的入口打包进了离线资源中（静态资源通过 `sys._MEIPASS` / `pkgutil.get_data` 读取，本地 HTTP 服务支持 `Range` 分片音频流）；因此相比早期纯文本面板，`rxsend整合器.pyz` 为 3.1 MiB，而内嵌了 CPython 运行时的单文件 `rxsend整合器.exe` 为 16.2 MiB。若仅需打包不含额外发行附件的 `.pyz`，也可直接运行 `python tools/pack.py`。
+- **体积构成说明**：`v1.19.0` 将原生 WebView2 桌面壳、**GOC 四关训练（含离线背景音乐 `goc-yuai.mp3`）** 与在线工具的入口打包进了离线资源中（静态资源通过 `sys._MEIPASS` / `pkgutil.get_data` 读取，本地 HTTP 服务支持 `Range` 分片音频流）；因此相比早期纯文本面板，`rxsend整合器.pyz` 为 3.1 MiB，而内嵌了 CPython 运行时的单文件 `rxsend整合器.exe` 为 16.2 MiB。若仅需打包不含额外发行附件的 `.pyz`，也可直接运行 `python tools/pack.py`。
 - **双击与命令行兼容**：
   - 直接双击 `rxsend整合器.exe`（无参数）默认等同于 `--desktop`，启动原生 WebView2 桌面窗口。
   - 若在老旧 Win10 上未安装 WebView2 运行时，可根据弹窗引导安装微软官方运行时，或使用 `rxsend整合器.exe --serve` 切换为浏览器模式（配合环境变量 `NEOPROBE_NO_BROWSER=1` 可静默启动后台服务）。
@@ -389,7 +389,7 @@ node --test tests/test_web_latency.cjs tests/test_round_events.cjs
 
 ```text
 neoprobe/
-  __init__.py         包入口与版本号定义（v1.18.0）
+  __init__.py         包入口与版本号定义（v1.19.0）
   __main__.py         CLI 命令行入口
   a2s.py              Source A2S 协议实现（INFO / PLAYER / RULES、分包重组、Challenge 缓存）
   rounds.py           回合接口与目录客户端（status.php / server_catalog.php、时间差补偿、限流退避）
@@ -439,7 +439,7 @@ assets/
   rxsend.ico        Windows 应用图标（含 16–256 像素，十种尺寸）
   rxsend.png        高清 PNG 图标
   web-preview.png     GitHub 首页的网页版预览
-dist/                 打包导出产物目录（rxsend整合器.exe / rxsend整合器-1.18.0-win64.zip / rxsend整合器.pyz）
+dist/                 打包导出产物目录（rxsend整合器.exe / rxsend整合器-1.19.0-win64.zip / rxsend整合器.pyz）
 tests/
   mock_server.py      本地模拟 Source 服务器（Challenge / 分包 / bzip2 压缩）
   mock_rounds_api.py  本地模拟 status.php 回合接口

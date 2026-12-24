@@ -10,11 +10,14 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path, PurePosixPath
 from urllib.parse import parse_qs, unquote, urlparse
+import urllib.error
+import urllib.request
 
 from . import APP_TITLE, a2s
 from .manager import QueryManager
 
 WEB_DIR = Path(__file__).parent / "web"
+MODS_API_ORIGIN = "https://mods-api.s0yor1n.cv"
 MAX_BODY = 1 << 20
 _MIME_FALLBACK = {
     ".html": "text/html",
@@ -70,6 +73,21 @@ def _parse_range(header: str | None, total: int) -> tuple[int, int] | None | str
     if start < 0 or end < start or start >= total:
         return "invalid"
     return start, min(end, total - 1)
+
+
+def _mods_proxy_target(path: str, query: str = "") -> str | None:
+    """把本机 /mods-api/v1/public/mods… 映射到公开作品库 API；拒绝其他路径。"""
+    prefix = "/mods-api"
+    if not path.startswith(prefix + "/"):
+        return None
+    rel = path[len(prefix):]
+    if not (rel == "/v1/public/mods" or rel.startswith("/v1/public/mods/")):
+        return None
+    if len(rel) > 320 or "\\" in rel or ".." in rel.split("/") or any(ord(c) < 32 for c in rel):
+        return None
+    if len(query) > 1000 or any(ord(c) < 32 for c in query):
+        return None
+    return MODS_API_ORIGIN + rel + ("?" + query if query else "")
 
 
 class Api:
@@ -226,7 +244,58 @@ def make_handler(api: Api, cors_origins=()):
                 return {}
 
         # -------------------------------------------------- 路由
+        def _proxy_mods(self, head_only: bool = False) -> bool:
+            url = urlparse(self.path)
+            if not url.path.startswith("/mods-api/"):
+                return False
+            target = _mods_proxy_target(url.path, url.query)
+            if target is None:
+                self._err("未找到该路径", 404)
+                return True
+            req = urllib.request.Request(
+                target,
+                method="HEAD" if head_only else "GET",
+                headers={"Accept": "*/*", "User-Agent": "NeoProbe-Desktop"},
+            )
+            try:
+                resp = urllib.request.urlopen(req, timeout=25)
+            except urllib.error.HTTPError as exc:
+                resp = exc
+            except Exception:
+                self._json({"ok": False, "error": "作品库暂时无法连接，请稍后重试。"}, 502)
+                return True
+            with resp:
+                status = getattr(resp, "status", None) or 200
+                headers = resp.headers
+                ctype = headers.get("Content-Type") or "application/octet-stream"
+                length = headers.get("Content-Length")
+                disp = headers.get("Content-Disposition")
+                self.send_response(status)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("X-Content-Type-Options", "nosniff")
+                if length is not None:
+                    self.send_header("Content-Length", length)
+                else:
+                    self.send_header("Connection", "close")
+                    self.close_connection = True
+                if disp:
+                    self.send_header("Content-Disposition", disp)
+                self.end_headers()
+                if not head_only:
+                    try:
+                        while True:
+                            chunk = resp.read(65536)
+                            if not chunk:
+                                break
+                            self.wfile.write(chunk)
+                    except (OSError, ValueError):
+                        self.close_connection = True
+            return True
+
         def do_HEAD(self) -> None:
+            if self._proxy_mods(head_only=True):
+                return
             url = urlparse(self.path)
             path = url.path
             if self._try_serve_static(path, head_only=True):
@@ -262,6 +331,8 @@ def make_handler(api: Api, cors_origins=()):
             return False
 
         def do_GET(self) -> None:
+            if self._proxy_mods(head_only=False):
+                return
             url = urlparse(self.path)
             path = url.path
             qs = parse_qs(url.query)

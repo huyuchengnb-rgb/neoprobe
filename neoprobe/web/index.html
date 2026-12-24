@@ -972,6 +972,44 @@
       background: #ffffff;
     }
 
+    /* ---------- 本站资源作品库 ---------- */
+    #mods-switch, #mods-filters, #mods-pages {
+      display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; margin: 0 0 1rem;
+    }
+    #mods-filters .ef-search { flex: 1 1 17rem; min-width: 0; }
+    #mods-filters select {
+      max-width: 100%; min-height: 2.35rem; padding: .4rem .65rem; font: inherit;
+      color: var(--ef-ink); background: var(--ef-panel); border: 1px solid var(--ef-rule);
+    }
+    #mods-list { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); }
+    #mods-panel { overflow-wrap: anywhere; }
+    .mods-card, #mods-detail { padding: 1rem; min-width: 0; }
+    .mods-card { display: flex; flex-direction: column; gap: .7rem; }
+    .mods-card .ef-actions { margin-top: auto; justify-content: space-between; }
+    .mods-card h2, #mods-detail h2 { margin: 0; font-size: 1.25rem; }
+    #mods-panel p { white-space: pre-wrap; line-height: 1.65; margin: 0; }
+    #mods-panel small, #mods-message { color: var(--ef-ink-2); }
+    #mods-message { margin: .8rem 0; }
+    .mods-image {
+      display: grid; place-items: center; aspect-ratio: 16/9; width: 100%; overflow: hidden;
+      background: var(--ef-hatch), var(--ef-paper); color: var(--ef-ink-2);
+      font: 700 1.35rem var(--ef-font-ui); letter-spacing: .14em;
+    }
+    .mods-image img { width: 100%; height: 100%; min-height: 0; object-fit: cover; }
+    .mods-intro { display: grid; grid-template-columns: minmax(0, 35%) 1fr; gap: 1.25rem; margin: 1rem 0; }
+    #mods-detail h3 { margin: 1rem 0 .4rem; font-size: 1rem; }
+    .mods-version { padding: 1rem 0; border-top: 1px solid var(--ef-rule); }
+    .mods-version .ef-actions { margin: .5rem 0; }
+    #mods-pages { justify-content: center; margin-top: 1rem; }
+    @media (max-width: 760px) {
+      #view-rx .ef-head h1 { font-size: clamp(1.3rem, 6.4vw, 1.75rem); }
+      #view-rx .ef-head small { display: none; }
+      #mods-panel .ef-btn, #mods-switch button { min-height: 2.5rem; }
+      .mods-intro { grid-template-columns: minmax(0,1fr); }
+      #mods-filters .ef-search { flex-basis: 100%; }
+      #mods-filters select { flex: 1; min-width: 0; }
+    }
+
     /* ---------- 批量添加弹窗 & 错误栏 ---------- */
     .ef-dialog {
       width: min(34rem, calc(100% - 2 * var(--ef-pad)));
@@ -1440,9 +1478,14 @@
     <section id="view-rx" hidden>
       <div class="ef-head">
         <h1>RX 美化资源站 <small>// ARCHIVE</small></h1>
-        <p>直连 rx.l1ght.xyz（OpenList Powered by L1gHT），支持目录浏览、当前目录过滤、全站检索与下载直链复制。<span id="rx-announce"></span></p>
+        <p id="mods-source-note" hidden>直连 rx.l1ght.xyz（OpenList Powered by L1gHT），支持目录浏览、当前目录过滤、全站检索与下载直链复制。<span id="rx-announce"></span></p>
       </div>
 
+      <div id="mods-switch" role="group" aria-label="资源来源">
+        <button class="ef-chip" id="mods-personal" aria-pressed="true" aria-controls="mods-panel">本站资源</button>
+        <button class="ef-chip" id="mods-original" aria-pressed="false" aria-controls="mods-directory">社区美化包目录</button>
+      </div>
+      <div id="mods-directory" hidden>
       <div class="sub-bar">
         <div class="rx-crumbs" id="rx-crumbs" aria-label="资源目录路径"></div>
         <div class="ef-actions">
@@ -1454,13 +1497,15 @@
       </div>
 
       <div id="rx-native">
-        <div class="rx-search-row">
-          <label class="ef-search" aria-label="搜索美化资源">
-            <input id="rx-search" type="text" placeholder="过滤当前目录，按回车进行全站搜索（按 / 聚焦）" autocomplete="off" />
-          </label>
-          <button class="ef-btn small go" id="btn-rx-search" type="button">全站搜索</button>
-          <button class="ef-btn small" id="btn-rx-clear" type="button" hidden>返回目录</button>
-          <button class="ef-btn small" id="btn-rx-refresh" type="button">刷新目录</button>
+        <div class="rx-toolbar">
+          <div class="rx-search-row">
+            <label class="ef-search" aria-label="搜索美化资源">
+              <input id="rx-search" type="text" placeholder="过滤当前目录，按回车进行全站搜索（按 / 聚焦）" autocomplete="off" />
+            </label>
+            <button class="ef-btn small go" id="btn-rx-search" type="button">全站搜索</button>
+            <button class="ef-btn small" id="btn-rx-clear" type="button" hidden>返回目录</button>
+            <button class="ef-btn small" id="btn-rx-refresh" type="button">刷新目录</button>
+          </div>
         </div>
 
         <section class="ef-panel table-panel">
@@ -1470,7 +1515,7 @@
                 <tr>
                   <th id="rx-th-name">名称</th>
                   <th class="num" style="width:7.5rem">大小</th>
-                  <th style="width:11rem">修改时间</th>
+                  <th class="col-rx-time" style="width:11rem">修改时间</th>
                   <th style="width:10.5rem;text-align:right">操作</th>
                 </tr>
               </thead>
@@ -1493,6 +1538,26 @@
 
       <div class="rx-embed-wrap" id="rx-embed" hidden>
         <iframe id="rx-frame" title="RX 美化资源站（原站视图）" loading="lazy"></iframe>
+      </div>
+      </div>
+      <div id="mods-panel">
+        <form id="mods-filters">
+          <label class="ef-search"><input type="search" id="mods-search" aria-label="搜索本站资源" placeholder="搜索作品或标签（按 / 聚焦）" maxlength="100" /></label>
+          <select id="mods-category" aria-label="作品分类"><option value="">全部分类</option></select>
+          <select id="mods-sort" aria-label="作品排序">
+            <option value="updated">最近更新</option><option value="downloads">下载最多</option><option value="title">按标题</option>
+          </select>
+          <button class="ef-btn small go">搜索</button>
+        </form>
+        <div id="mods-message" role="status"></div>
+        <button class="ef-btn small" id="mods-retry" hidden>重新加载</button>
+        <div id="mods-results">
+          <div id="mods-list"></div>
+          <div id="mods-pages" hidden>
+            <button class="ef-btn small" id="mods-prev">上一页</button><span id="mods-page"></span><button class="ef-btn small" id="mods-next">下一页</button>
+          </div>
+        </div>
+        <article class="ef-panel" id="mods-detail" tabindex="-1" hidden></article>
       </div>
     </section>
   </main>
@@ -2933,6 +2998,7 @@
     const RX_ORIGIN = "https://rx.l1ght.xyz";
     const rxState = {
       inited: false,
+      originalLoaded: false,
       mode: "native",
       path: "/",
       page: 1,
@@ -3327,6 +3393,129 @@
       }
     };
 
+    /* ---------------- 个人作品库 ---------------- */
+    // 桌面版与浏览器版共用后端；本地窗口通过本机服务转发，避免跨域来源限制。
+    const modsAPI = location.hostname === "127.0.0.1"
+      ? (location.port === "8800" ? "http://127.0.0.1:8787/v1/public/mods" : "/mods-api/v1/public/mods")
+      : "https://mods-api.s0yor1n.cv/v1/public/mods";
+    const modsState = { page: 1, initialized: false, request: 0, query: "" };
+    function modsSwitch(personal) {
+      $("mods-original").setAttribute("aria-pressed", String(!personal));
+      $("mods-personal").setAttribute("aria-pressed", String(personal));
+      $("mods-panel").hidden = !personal;
+      $("mods-directory").hidden = $("mods-source-note").hidden = personal;
+      if (personal && !modsState.initialized) modsLoadList();
+      else if (!personal && !rxState.originalLoaded) {
+        rxState.originalLoaded = true;
+        rxLoadSettings();
+        rxLoadDir("/");
+      }
+    }
+    $("mods-original").onclick = () => modsSwitch(false);
+    $("mods-personal").onclick = () => modsSwitch(true);
+    function modsCover(mod) {
+      const url = modsAPI + "/" + encodeURIComponent(mod.slug) + "/cover";
+      return mod.cover
+        ? `<a class="mods-image" href="${url}" target="_blank" rel="noopener" aria-label="查看封面大图"><img loading="lazy" alt="${esc(mod.title)}" src="${url}"></a>`
+        : '<div class="mods-image" aria-label="暂无封面">RX // MODS</div>';
+    }
+    function modsInfo(mod) {
+      return `<small>${esc(mod.category)}　/　${new Date(mod.updated).toLocaleDateString("zh-CN")}</small>
+        <h2>${esc(mod.title)}</h2><p>${esc(mod.summary)}</p><small>${esc(mod.tags)}</small>`;
+    }
+    async function modsRead(path, render, retry) {
+      const serial = ++modsState.request;
+      $("mods-message").textContent = "正在读取作品…";
+      $("mods-retry").hidden = true;
+      try {
+        const res = await fetch(modsAPI + path, { signal: AbortSignal.timeout(15000) });
+        if (!res.ok) throw Error();
+        const data = await res.json();
+        if (serial !== modsState.request) return;
+        $("mods-message").textContent = "";
+        render(data);
+      } catch {
+        if (serial !== modsState.request) return;
+        $("mods-message").textContent = "作品暂时无法读取，请稍后重试。";
+        $("mods-retry").hidden = false;
+        $("mods-retry").onclick = retry;
+      }
+    }
+    function modsLoadList(page = 1) {
+      modsState.initialized = true;
+      modsState.page = page;
+      $("mods-detail").hidden = true;
+      $("mods-results").hidden = false;
+      $("mods-list").replaceChildren();
+      $("mods-pages").hidden = true;
+      const category = $("mods-category").value;
+      const params = new URLSearchParams({ q: modsState.query, category, page, sort: $("mods-sort").value });
+      modsRead("?" + params, data => {
+        $("mods-category").replaceChildren(new Option("全部分类", ""), ...data.categories.map(c => new Option(c, c)));
+        $("mods-category").value = data.categories.includes(category) ? category : "";
+        $("mods-message").textContent = data.total ? `共 ${data.total} 件作品`
+          : (category || modsState.query ? "没有匹配的作品，请调整筛选条件。" : "还没有发布作品。");
+        $("mods-list").innerHTML = data.items.map(mod => `<article class="ef-panel mods-card">
+          ${modsCover(mod)}${modsInfo(mod)}
+          <div class="ef-actions"><small>${esc(mod.recommended)} · ${esc(mod.downloads)} 次下载</small>
+          <button class="ef-btn small go" data-mods-slug="${esc(mod.slug)}">详情与下载</button></div></article>`).join("");
+        const pages = Math.ceil(data.total / data.limit);
+        $("mods-pages").hidden = pages < 2;
+        $("mods-page").textContent = `${page} / ${pages}`;
+        $("mods-prev").disabled = page <= 1;
+        $("mods-next").disabled = page >= pages;
+      }, () => modsLoadList(page));
+    }
+    function modsLoadDetail(slug) {
+      const path = "/" + encodeURIComponent(slug);
+      modsRead(path, mod => {
+        const info = [["作品介绍", mod.description], ["适用版本", [mod.game, mod.gameVersion].filter(Boolean).join(" · ")],
+          ["兼容说明", mod.compatibility], ["安装说明", mod.install], ["注意事项", mod.notes]];
+        const detail = $("mods-detail");
+        detail.innerHTML = `<button class="ef-btn small" id="mods-back">返回作品列表</button>
+          <div class="mods-intro">${modsCover(mod)}<div>${modsInfo(mod)}</div></div>
+          ${info.filter(([, value]) => value).map(([label, value]) => `<h3>${label}</h3><p>${esc(value)}</p>`).join("")}
+          <h3>版本与下载</h3><div id="mods-download-status" role="status"></div>
+          ${mod.versions.map(v => `<div class="mods-version"><strong>${v.recommended ? "推荐版本" : "历史版本"}　${esc(v.version)}</strong>
+          <div class="ef-actions"><small>${new Date(v.published_at).toLocaleDateString("zh-CN")} · ${esc(v.filename)} · ${v.size < 1048576 ? Math.ceil(v.size / 1024) + ' KiB' : (v.size / 1048576).toFixed(2) + ' MiB'} · ${esc(v.download_count)} 次下载</small>
+          <a class="ef-btn small go" href="${modsAPI + path}/versions/${encodeURIComponent(v.version)}/download" data-mods-download>下载</a></div>
+          <p>${esc(v.changelog)}</p></div>`).join("")}`;
+        $("mods-results").hidden = true;
+        detail.hidden = false;
+        if (!$("mods-panel").hidden && !$("view-rx").hidden) detail.focus();
+        $("mods-back").onclick = () => {
+          detail.hidden = true;
+          $("mods-results").hidden = false;
+          $("mods-list").querySelector(`[data-mods-slug="${CSS.escape(slug)}"]`)?.focus();
+        };
+      }, () => modsLoadDetail(slug));
+    }
+    $("mods-detail").onclick = async e => {
+      const link = e.target.closest("[data-mods-download]");
+      if (!link) return;
+      e.preventDefault();
+      const status = $("mods-download-status");
+      status.textContent = "正在检查下载…";
+      try {
+        const res = await fetch(link.href, { method: "HEAD", signal: AbortSignal.timeout(15000) });
+        if (!res.ok) throw Error();
+        status.textContent = "";
+        location.assign(link.href);
+      } catch { status.textContent = "下载暂不可用，请刷新作品或稍后重试。"; }
+    };
+    $("mods-list").onclick = e => {
+      const button = e.target.closest("[data-mods-slug]");
+      if (button) modsLoadDetail(button.dataset.modsSlug);
+    };
+    function modsSearch() {
+      modsState.query = $("mods-search").value.trim();
+      modsLoadList();
+    }
+    $("mods-filters").onsubmit = e => { e.preventDefault(); modsSearch(); };
+    $("mods-category").onchange = $("mods-sort").onchange = modsSearch;
+    $("mods-prev").onclick = () => modsLoadList(modsState.page - 1);
+    $("mods-next").onclick = () => modsLoadList(modsState.page + 1);
+
     /* ---------------- 主标签切换 ---------------- */
 
     const rulesReader = createRulesReader();
@@ -3352,7 +3541,7 @@
         const frame = $("goc-frame");
         if (!frame.dataset.loaded) {
           frame.dataset.loaded = "1";
-          frame.src = "./goc.html?embed=1&v=1.18.0";
+          frame.src = "./goc.html?embed=1&v=1.19.0";
         }
       } else if (v === "wiki" || v === "o4") {
         // Load only on first visit. Keep the browsing context when switching tabs.
@@ -3360,8 +3549,7 @@
         if (!frame.hasAttribute("src")) frame.src = $(v + "-open").href;
       } else if (v === "rx" && !rxState.inited) {
         rxState.inited = true;
-        rxLoadSettings();
-        rxLoadDir("/");
+        modsSwitch(true);
       }
       if (updateHash && typeof history?.replaceState === "function") {
         const targetHash = v === "servers" ? "" : "#" + v;
@@ -3410,6 +3598,9 @@
         if (!$("view-servers").hidden) {
           e.preventDefault();
           $("filter").focus();
+        } else if (!$("view-rx").hidden && !$("mods-panel").hidden) {
+          e.preventDefault();
+          $("mods-search").focus();
         } else if (!$("view-rx").hidden && !$("rx-native").hidden) {
           e.preventDefault();
           $("rx-search").focus();

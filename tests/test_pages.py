@@ -275,6 +275,17 @@ class ServerCorsTest(unittest.TestCase):
 
 
 class OnlineViewTest(unittest.TestCase):
+    def test_rx_library_tabs_match_across_desktop_and_pages(self):
+        for root in (server.WEB_DIR, build_pages.DOCS_DIR):
+            with self.subTest(root=root):
+                page = (root / "index.html").read_text("utf-8")
+                self.assertIn('id="mods-personal" aria-pressed="true" aria-controls="mods-panel">本站资源</button>', page)
+                self.assertIn('id="mods-original" aria-pressed="false" aria-controls="mods-directory">社区美化包目录</button>', page)
+                self.assertIn('id="mods-directory" hidden', page)
+                self.assertIn('id="mods-panel"', page)
+                self.assertIn('id="mods-search"', page)
+                self.assertIn('modsSwitch(true);', page)
+
     def test_mio_policy_and_document_links_match_across_panels(self):
         sections = []
         for root in (server.WEB_DIR, build_pages.DOCS_DIR):
@@ -402,3 +413,100 @@ class LocalWebIntegrationTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ModsProxyTest(unittest.TestCase):
+    def test_proxy_target_accepts_only_public_mods_paths(self):
+        self.assertEqual(
+            server._mods_proxy_target("/mods-api/v1/public/mods", "q=a&page=1"),
+            "https://mods-api.s0yor1n.cv/v1/public/mods?q=a&page=1",
+        )
+        self.assertTrue(server._mods_proxy_target("/mods-api/v1/public/mods/demo/cover", ""))
+        for path in (
+            "/mods-api/",
+            "/mods-api/v2/private",
+            "/mods-api/v1/public/mods/../admin",
+            "/api/state",
+            "/mods-api/v1/public/mods/..",
+        ):
+            self.assertIsNone(server._mods_proxy_target(path, ""))
+
+    def test_local_proxy_relays_json_cover_and_download(self):
+        from http.server import BaseHTTPRequestHandler
+        payload = b"PK\x03\x04proxy-download"
+
+        class Upstream(BaseHTTPRequestHandler):
+            def log_message(self, fmt, *args):
+                pass
+
+            def _send(self, status, body=b"", ctype="application/json", extra=()):
+                self.send_response(status)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Content-Length", str(len(body)))
+                for key, value in extra:
+                    self.send_header(key, value)
+                self.end_headers()
+                if self.command != "HEAD":
+                    self.wfile.write(body)
+
+            def do_HEAD(self):
+                self.do_GET()
+
+            def do_GET(self):
+                path = self.path.split("?", 1)[0]
+                if path == "/v1/public/mods":
+                    self._send(200, b'{"items":[],"total":0}')
+                elif path == "/v1/public/mods/demo/cover":
+                    self._send(200, b"\xff\xd8\xffcover", "image/jpeg")
+                elif path == "/v1/public/mods/demo/versions/v1/download":
+                    self.send_response(302)
+                    self.send_header("Location", f"http://127.0.0.1:{self.server.server_port}/asset/file.zip")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                elif path == "/asset/file.zip":
+                    self._send(200, payload, "application/octet-stream",
+                               [("Content-Disposition", "attachment; filename=file.zip")])
+                else:
+                    self._send(404, b'{"error":{"status":404,"message":"missing"}}')
+
+        upstream = ThreadingHTTPServer(("127.0.0.1", 0), Upstream)
+        threading.Thread(target=upstream.serve_forever, daemon=True).start()
+        self.addCleanup(upstream.server_close)
+        self.addCleanup(upstream.shutdown)
+        api = server.Api(_DummyManager())
+        with patch.object(server, "MODS_API_ORIGIN", f"http://127.0.0.1:{upstream.server_port}"):
+            httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(api))
+            threading.Thread(target=httpd.serve_forever, daemon=True).start()
+            self.addCleanup(httpd.server_close)
+            self.addCleanup(httpd.shutdown)
+            port = httpd.server_port
+
+            def request(method, path):
+                conn = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
+                try:
+                    conn.request(method, path)
+                    resp = conn.getresponse()
+                    return resp.status, resp.headers, resp.read()
+                finally:
+                    conn.close()
+
+            status, headers, body = request("GET", "/mods-api/v1/public/mods?q=x")
+            self.assertEqual((status, headers.get("Content-Type")), (200, "application/json"))
+            self.assertEqual(json.loads(body), {"items": [], "total": 0})
+
+            status, headers, body = request("GET", "/mods-api/v1/public/mods/demo/cover")
+            self.assertEqual((status, headers.get("Content-Type")), (200, "image/jpeg"))
+            self.assertEqual(body, b"\xff\xd8\xffcover")
+
+            status, headers, body = request("HEAD", "/mods-api/v1/public/mods/demo/versions/v1/download")
+            self.assertEqual(status, 200)
+            self.assertEqual(headers.get("Content-Length"), str(len(payload)))
+            self.assertEqual(body, b"")
+
+            status, headers, body = request("GET", "/mods-api/v1/public/mods/demo/versions/v1/download")
+            self.assertEqual(status, 200)
+            self.assertEqual(headers.get("Content-Disposition"), "attachment; filename=file.zip")
+            self.assertEqual(body, payload)
+
+            self.assertEqual(request("GET", "/mods-api/v1/public/mods/demo")[0], 404)
+            self.assertEqual(request("GET", "/mods-api/v1/private")[0], 404)
