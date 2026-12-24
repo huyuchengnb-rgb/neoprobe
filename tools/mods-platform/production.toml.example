@@ -11,8 +11,8 @@ binding = "ASSETS"
 run_worker_first = true
 
 [vars]
-ADMIN_ORIGIN = "https://admin.rxsend.annorin.com"
-API_ORIGIN = "https://api.rxsend.annorin.com"
+ADMIN_ORIGIN = "https://mods-admin.s0yor1n.cv"
+API_ORIGIN = "https://mods-api.s0yor1n.cv"
 SITE_ORIGIN = "https://s0yor1n.cv"
 
 [[d1_databases]]

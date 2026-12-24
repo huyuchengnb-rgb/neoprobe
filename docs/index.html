@@ -3616,7 +3616,7 @@
 
     /* ---------------- 个人作品库 ---------------- */
     const modsAPI = location.hostname === "127.0.0.1" && location.port === "8800"
-      ? "http://127.0.0.1:8787/v1/public/mods" : "https://api.rxsend.annorin.com/v1/public/mods";
+      ? "http://127.0.0.1:8787/v1/public/mods" : "https://mods-api.s0yor1n.cv/v1/public/mods";
     const modsState = { page: 1, initialized: false, request: 0, query: "" };
     function modsSwitch(personal) {
       $("mods-original").setAttribute("aria-pressed", String(!personal));

@@ -12,13 +12,13 @@
 | D1 | rxsend-mods-db，DB 绑定独立 ID | 数据区域、D1 编辑和备份权限、迁移审批 |
 | R2 | rxsend-mods-private，FILES 绑定 | 私有标准存储、桶管理权限、未完成 multipart 生命周期，禁用 r2.dev 和公开域名 |
 | 限流 | LIMIT，独立数字 namespace，每 60 秒 180 次 | 核对现有 namespace，避免复用，评估共享出口和高速上传 |
-| 管理域名 | https://admin.rxsend.annorin.com | 全主机 Access 自托管应用，覆盖根路径、静态资源、所有 /v1/admin 路径 |
-| 公共域名 | https://api.rxsend.annorin.com | 只提供公开 GET、HEAD 及必要的 OPTIONS，确认没有上级通配 Access 登录墙 |
-| 玩家 | https://s0yor1n.cv/#rx | 唯一入口。保留现有 Pages DNS。rxsend.annorin.com 跳转别名本次不启用 |
+| 管理域名 | https://mods-admin.s0yor1n.cv | 全主机 Access 自托管应用，覆盖根路径、静态资源、所有 /v1/admin 路径 |
+| 公共域名 | https://mods-api.s0yor1n.cv | 只提供公开 GET、HEAD 及必要的 OPTIONS，确认没有上级通配 Access 登录墙 |
+| 玩家 | https://s0yor1n.cv/#rx | 唯一入口。保留现有 Pages DNS |
 | 身份 | ACCESS_ISSUER、ACCESS_AUD、ADMIN_EMAILS | 团队 HTTPS 地址无尾斜线、该应用专用 AUD、逗号分隔的管理员完整邮箱，用新 Worker 的 secrets 安全录入 |
 | 变更权限 | 仅需要操作时赋予 Access 应用和策略编辑、目标 Zone 的 Workers 路由和域名设置权限 | 确认域名归属、DNS 和证书权限。凭证限目标账户与区域，不索要或复用既有人数链路令牌 |
 
-部署前只读检查已有 Worker、D1、R2、限流命名空间、DNS、证书、Access 应用与策略。名称冲突、主机已被使用或证书不可用时停止并报告。两个建议主机为多级域名，要逐一验证实际证书和 SNI。建立 [Workers Custom Domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) 会涉及 DNS 与签证，不能仅根据 [Universal SSL 覆盖范围](https://developers.cloudflare.com/ssl/edge-certificates/universal-ssl/limitations/) 推定已经就绪。
+部署前只读检查已有 Worker、D1、R2、限流命名空间、DNS、证书、Access 应用与策略。名称冲突、主机已被使用或证书不可用时停止并报告。两个主机均须逐一验证实际证书和 SNI。建立 [Workers Custom Domain](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/) 会涉及 DNS 与签证，不能仅根据 [Universal SSL 覆盖范围](https://developers.cloudflare.com/ssl/edge-certificates/universal-ssl/limitations/) 推定已经就绪。
 
 ## 授权后操作顺序
 
