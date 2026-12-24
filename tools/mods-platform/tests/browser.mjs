@@ -130,9 +130,13 @@ test('Chrome: upload and resume, publish, browse, download, independent failures
       if (req.url().startsWith(localApi)) calls++;
     });
     await p.goto(localSite + '/#rx');
+    await wait('详情与下载');
+    assert.equal(await p.locator('#mods-personal').getAttribute('aria-pressed'), 'true');
+    assert.equal(await p.locator('#mods-directory').isVisible(), false);
+    assert.ok(calls > 0);
+    await click('#mods-original');
     await wait('公告正常');
     await wait('目录正常');
-    assert.equal(calls, 0);
     await click('#btn-rx-more');
     await wait('下一项.zip');
     await click('[data-rx-open]');

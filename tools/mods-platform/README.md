@@ -1,6 +1,6 @@
 # RXSend 个人作品库
 
-玩家仍在 [NeoProbe 的 RX 栏目](https://s0yor1n.cv/#rx) 浏览。首次打开只加载原资源目录，点击「我的作品」后再加载独立 API。两栏分别保留关键词、分页和浏览位置。原站使用已有的 OpenList 接口、目录和 iframe，所有新管理文件留在本目录。
+玩家仍在 [NeoProbe 的 RX 栏目](https://s0yor1n.cv/#rx) 浏览。首次打开优先显示「本站资源」，只加载独立 API；点击「原资源目录」后再加载 OpenList。两栏分别保留关键词、分页和浏览位置。原站使用已有的 OpenList 接口、目录和 iframe，所有新管理文件留在本目录。
 
 [验收记录](ACCEPTANCE.md) · [部署、额度与回滚](DEPLOYMENT.md)
 

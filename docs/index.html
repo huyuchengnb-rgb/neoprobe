@@ -1477,14 +1477,14 @@
     <section id="view-rx" hidden>
       <div class="ef-head">
         <h1>RX 美化资源站 <small>// ARCHIVE</small></h1>
-        <p id="mods-source-note">直连 rx.l1ght.xyz（OpenList Powered by L1gHT），支持目录浏览、当前目录过滤、全站检索与下载直链复制。<span id="rx-announce"></span></p>
+        <p id="mods-source-note" hidden>直连 rx.l1ght.xyz（OpenList Powered by L1gHT），支持目录浏览、当前目录过滤、全站检索与下载直链复制。<span id="rx-announce"></span></p>
       </div>
 
       <div id="mods-switch" role="group" aria-label="资源来源">
-        <button class="ef-chip" id="mods-original" aria-pressed="true" aria-controls="mods-directory">原资源目录</button>
-        <button class="ef-chip" id="mods-personal" aria-pressed="false" aria-controls="mods-panel">本站资源</button>
+        <button class="ef-chip" id="mods-personal" aria-pressed="true" aria-controls="mods-panel">本站资源</button>
+        <button class="ef-chip" id="mods-original" aria-pressed="false" aria-controls="mods-directory">原资源目录</button>
       </div>
-      <div id="mods-directory">
+      <div id="mods-directory" hidden>
       <div class="sub-bar">
         <div class="rx-crumbs" id="rx-crumbs" aria-label="资源目录路径"></div>
         <div class="ef-actions">
@@ -1539,7 +1539,7 @@
         <iframe id="rx-frame" title="RX 美化资源站（原站视图）" loading="lazy"></iframe>
       </div>
       </div>
-      <div id="mods-panel" hidden>
+      <div id="mods-panel">
         <form id="mods-filters">
           <label class="ef-search"><input type="search" id="mods-search" aria-label="搜索本站资源" placeholder="搜索作品或标签（按 / 聚焦）" maxlength="100" /></label>
           <select id="mods-category" aria-label="作品分类"><option value="">全部分类</option></select>
@@ -3220,6 +3220,7 @@
     const RX_ORIGIN = "https://rx.l1ght.xyz";
     const rxState = {
       inited: false,
+      originalLoaded: false,
       mode: "native",
       path: "/",
       page: 1,
@@ -3624,6 +3625,11 @@
       $("mods-panel").hidden = !personal;
       $("mods-directory").hidden = $("mods-source-note").hidden = personal;
       if (personal && !modsState.initialized) modsLoadList();
+      else if (!personal && !rxState.originalLoaded) {
+        rxState.originalLoaded = true;
+        rxLoadSettings();
+        rxLoadDir("/");
+      }
     }
     $("mods-original").onclick = () => modsSwitch(false);
     $("mods-personal").onclick = () => modsSwitch(true);
@@ -3763,8 +3769,7 @@
         if (!frame.hasAttribute("src")) frame.src = $(v + "-open").href;
       } else if (v === "rx" && !rxState.inited) {
         rxState.inited = true;
-        rxLoadSettings();
-        rxLoadDir("/");
+        modsSwitch(true);
       }
       if (updateHash && typeof history?.replaceState === "function") {
         const targetHash = v === "servers" ? "" : "#" + v;
