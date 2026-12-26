@@ -114,7 +114,7 @@ class FetchTests(unittest.TestCase):
         class Resp(io.BytesIO):
             def __enter__(self): return self
             def __exit__(self, *a): return False
-        return mock.patch("urllib.request.urlopen", return_value=Resp(body))
+        return mock.patch("neoprobe.rounds.open_direct", return_value=Resp(body))
 
     def test_parse_real_payload(self):
         with self._mock({"steamid64": "76561199496556634", "is_admin": False,
@@ -134,7 +134,7 @@ class FetchTests(unittest.TestCase):
         class Resp(io.BytesIO):
             def __enter__(self): return self
             def __exit__(self, *a): return False
-        with mock.patch("urllib.request.urlopen", return_value=Resp(b"<html>")):
+        with mock.patch("neoprobe.rounds.open_direct", return_value=Resp(b"<html>")):
             res = vip.fetch("https://x.live/status.php", "76561199496556634")
         self.assertFalse(res["ok"])
         self.assertIn("JSON", res["error"])

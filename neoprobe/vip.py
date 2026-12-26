@@ -220,7 +220,8 @@ def fetch(api_base: str, steamid64: str, timeout: float = 6.0) -> dict[str, Any]
         "Accept": "application/json",
     })
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        from .rounds import open_direct
+        with open_direct(req, timeout) as resp:
             body = resp.read(64 * 1024).decode("utf-8", "replace")
     except urllib.error.HTTPError as exc:
         if exc.code == 429:

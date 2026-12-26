@@ -187,6 +187,18 @@ def parse_catalog(data) -> list[dict]:
     return out
 
 
+def open_direct(req, timeout: float):
+    """直连社区接口，显式忽略系统代理（Windows 注册表 / 环境变量里的 HTTP 代理）。
+
+    这些接口的服务器在境内；本机开着 Clash/VPN 之类系统代理时，urllib 默认会把
+    请求交给代理、从境外出口访问，实测连接被直接关闭（ERR_CONNECTION_CLOSED），
+    回合与事件就全部丢失。直连反而稳定可达。
+    """
+    import urllib.request
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    return opener.open(req, timeout=timeout)
+
+
 def fetch_catalog(url: str, timeout: float = 4.0) -> tuple[list[dict], str | None]:
     """拉一次服务器目录。返回 (列表, 错误)。失败不抛异常。"""
     if not url:
@@ -197,7 +209,7 @@ def fetch_catalog(url: str, timeout: float = 4.0) -> tuple[list[dict], str | Non
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT,
                                                "Accept": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with open_direct(req, timeout) as resp:
             raw = resp.read(256 * 1024)
     except urllib.error.HTTPError as exc:
         return [], f"HTTP {exc.code}"
@@ -231,7 +243,7 @@ def fetch(url: str = DEFAULT_ROUNDS_API, timeout: float = 4.0) -> FetchResult:
         "Accept": "application/json",
     })
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with open_direct(req, timeout) as resp:
             raw = resp.read(256 * 1024)
     except urllib.error.HTTPError as exc:
         result.error = f"HTTP {exc.code}"
@@ -443,5 +455,5 @@ def format_clock(seconds: int | None) -> str:
 __all__ = [
     "DEFAULT_ROUNDS_API", "RoundStatus", "FetchResult", "fetch",
     "build_key", "norm_phase", "format_clock", "PHASE_MAP",
-    "parse_name_rounds", "name_round_dict",
+    "parse_name_rounds", "name_round_dict", "open_direct",
 ]

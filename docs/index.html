@@ -1621,7 +1621,7 @@
       </ul>
       <div class="ef-actions">
         <a class="ef-btn small" href="https://github.com/huyuchengnb-rgb/neoprobe" target="_blank" rel="noopener">GitHub 项目主页</a>
-        <a class="ef-btn small" href="https://github.com/huyuchengnb-rgb/neoprobe/releases/latest" target="_blank" rel="noopener">下载桌面版 v1.19.0</a>
+        <a class="ef-btn small" href="https://github.com/huyuchengnb-rgb/neoprobe/releases/latest" target="_blank" rel="noopener">下载桌面版 v1.19.1</a>
         <button class="ef-btn small go" id="dlg-about-ok" type="button" data-close>知道了</button>
       </div>
     </div>
@@ -2174,9 +2174,13 @@
           else if (unit === "m" && isFinite(num)) text = num + " 分钟";
           extra.push(`<div><span>${label}</span><b>${esc(text)}</b></div>`);
         }
+        const apiErr = state.liveRoundsMeta && state.liveRoundsMeta.ok === false ? state.liveRoundsMeta.error : "";
+        const whyNoRound = apiErr
+          ? `回合接口请求失败（${esc(apiErr)}），无法读取此服的回合与事件。若本机开启了代理 / VPN，请把 neomio.nigigasaki.live 设为直连（DIRECT）后刷新；不影响其他人访问。`
+          : `当前接口未上报此服务器回合进度。${extra.length ? "上方展示来自服务器规则的回合时长配置。" : ""}`;
         roundBlock = `<div class="round-box">
-          ${extra.slice(0, 4).join("") || `<div><span>回合数据</span><b style="color:var(--ef-ink-2)">未上报</b></div>`}
-          <div class="round-note">当前接口未上报此服务器回合进度。${extra.length ? "上方展示来自服务器规则的回合时长配置。" : ""}</div>
+          ${extra.slice(0, 4).join("") || `<div><span>回合数据</span><b style="color:var(--ef-ink-2)">${apiErr ? "接口连接失败" : "未上报"}</b></div>`}
+          <div class="round-note">${whyNoRound}</div>
         </div>`;
       }
 
@@ -2407,9 +2411,11 @@
       } else if (m && m.error) {
         rEl.className = "ef-field warn";
         rEl.textContent = `退避（${m.error}）`;
+        rEl.title = "回合接口请求失败。若本机开启了代理 / VPN，请把 neomio.nigigasaki.live 设为直连（DIRECT）后刷新。";
       } else {
         rEl.className = "ef-field";
         rEl.textContent = "直连中…";
+        rEl.title = "";
       }
     }
 
@@ -3761,7 +3767,7 @@
         const frame = $("goc-frame");
         if (!frame.dataset.loaded) {
           frame.dataset.loaded = "1";
-          frame.src = "./goc.html?embed=1&v=1.19.0";
+          frame.src = "./goc.html?embed=1&v=1.19.1";
         }
       } else if (v === "wiki" || v === "o4") {
         // Load only on first visit. Keep the browsing context when switching tabs.

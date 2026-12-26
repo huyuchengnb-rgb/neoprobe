@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 import time
 import unittest
@@ -131,6 +132,42 @@ class TestManagerFallback(unittest.TestCase):
                 self.assertEqual(srv["rounds"]["rounds_left"], 5)
             finally:
                 m.stop()
+
+
+class TestDirectOpener(unittest.TestCase):
+    def test_community_requests_bypass_system_proxy(self):
+        """Clash/VPN 的系统代理会把境内接口绕到境外，直连打开器必须不带任何代理。"""
+        from unittest import mock
+        captured = {}
+
+        class FakeOpener:
+            def open(self, req, timeout=None):
+                captured["timeout"] = timeout
+                return "resp"
+
+        def fake_build(handler):
+            captured["proxies"] = handler.proxies
+            return FakeOpener()
+
+        with mock.patch("urllib.request.build_opener", side_effect=fake_build):
+            resp = rounds.open_direct("req", 4.0)
+        self.assertEqual(resp, "resp")
+        self.assertEqual(captured["proxies"], {})
+        self.assertEqual(captured["timeout"], 4.0)
+
+    def test_fetch_uses_direct_opener(self):
+        from unittest import mock
+        payload = json.dumps({"server_time": 1, "servers": []}).encode("utf-8")
+
+        class FakeResp:
+            def __enter__(self): return self
+            def __exit__(self, *a): return False
+            def read(self, n): return payload
+
+        with mock.patch.object(rounds, "open_direct", return_value=FakeResp()) as direct:
+            res = rounds.fetch("https://example.invalid/status.php", timeout=3.0)
+        self.assertTrue(res.ok)
+        direct.assert_called_once()
 
 
 if __name__ == "__main__":
